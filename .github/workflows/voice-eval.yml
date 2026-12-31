@@ -2,30 +2,20 @@ name: voice-eval
 on:
   workflow_dispatch:
   push:
-    paths: ['engine/**', 'tools/voice-eval/**', 'app/src/main/res/raw/**', '.github/workflows/voice-eval.yml']
+    paths: ['engine/src/main/**', 'tools/voice-eval/**', 'app/src/main/res/raw/**']
 permissions:
   contents: read
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Fetch model and test voices
-        run: |
-          sudo apt-get install -y -q ffmpeg >/dev/null
-          pip install -q sherpa-onnx==1.13.0 numpy
-          ./scripts/fetch-model.sh
-          mkdir -p /tmp/w/voices; cd /tmp/w/voices
-          for v in kareem-medium SA_miro-high SA_dii-high; do
-            curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ar_JO-$v.tar.bz2 | tar xj
-          done
-          cd ..; git clone -q --depth 1 https://github.com/yasinULLAH/islamic-audio-library lib
-          git clone -q --depth 1 https://github.com/rn0x/Adhkar-json human
-      - run: python tools/voice-eval/make_eval.py /tmp/w eval-data
+        run: ./tools/voice-eval/prepare.sh
       - run: ./gradlew :engine:test --console=plain
       - if: always()
         run: cat eval-data/report.md >> "$GITHUB_STEP_SUMMARY" || true

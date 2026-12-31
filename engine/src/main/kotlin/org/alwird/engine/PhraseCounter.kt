@@ -26,7 +26,20 @@ class PhraseCounter(
     phrases: List<String>,
     /** Share of a phrase (by letter weight) that may be misheard and still count. */
     private val tolerance: Float,
+    private val tuning: Tuning = Tuning(),
 ) {
+    /** Costs found by measuring on the evaluation set (tools/voice-eval). */
+    data class Tuning(
+        /** Log-probability gap that counts as one completely wrong letter. */
+        val wrong: Float = 5f,
+        /** Share of a single word that may be wrong, so half-said words never pass. */
+        val wordTolerance: Float = 0.62f,
+        /** Cost per frame of a long silence between two words of a phrase. */
+        val pause: Float = 0.03f,
+        /** The same inside a word, where speakers do not pause. */
+        val innerPause: Float = 0.08f,
+    )
+
     private class Node(val prev: Node?, val hit: Hit?, val depth: Int)
 
     private class Phrase(val letters: IntArray, val weight: FloatArray, val wordLimit: FloatArray, val wordStart: BooleanArray, val bonus: Float) {
@@ -50,11 +63,8 @@ class PhraseCounter(
 
     companion object {
         private const val INF = 1e9f
-        /** Log-probability gap that counts as one completely wrong letter. */
-        private const val WRONG = 5f
-        private const val WAIT_COST = 0.03f
+        /** Silent frames that cost nothing: the model marks a letter once, not for its whole length. */
         private const val FREE_WAIT = 6
-        private const val WORD_TOLERANCE = 0.62f
         /** A longer phrase that has made no progress for this many frames no longer delays a hit. */
         private const val STALLED = 14
         /** Absolute limit on that delay. */
@@ -89,7 +99,7 @@ class PhraseCounter(
                 val ws = word.indices.map { letterWeight(word, it) }
                 for (i in word.indices) {
                     ids += alphabet.indexOf(word[i]); w += ws[i]
-                    limit += max(0.45f, ws.sum() * WORD_TOLERANCE); starts += (i == 0)
+                    limit += max(0.45f, ws.sum() * tuning.wordTolerance); starts += (i == 0)
                 }
             }
             Phrase(ids.toIntArray(), w.toFloatArray(), limit.toFloatArray(), starts.toBooleanArray(), w.sum() * tolerance)
@@ -101,7 +111,7 @@ class PhraseCounter(
         var best = 0
         for (k in 1 until size) if (logProbs[k] > logProbs[best]) best = k
         val top = logProbs[best]
-        val blankCost = min((top - logProbs[0]) / WRONG, when {
+        val blankCost = min((top - logProbs[0]) / tuning.wrong, when {
             best == separator -> 0.03f
             best != 0 && weak[best] -> 0.2f
             else -> 0.9f
@@ -127,11 +137,15 @@ class PhraseCounter(
             for (i in p.n downTo 1) {
                 val letter = p.letters[i - 1]
                 val w = p.weight[i - 1]
-                val cost = min((top - logProbs[letter]) / WRONG, 1f) * w
+                val cost = min((top - logProbs[letter]) / tuning.wrong, 1f) * w
                 // Wait after letter i. A longer wait inside a phrase slowly gets less likely.
                 val stay = p.on[i] < p.gap[i]
                 val waiting = !stay && frame - p.gapSince[i] > FREE_WAIT
-                val g = (if (stay) p.on[i] else p.gap[i]) + blankCost + if (waiting) WAIT_COST else 0f
+                val g = (if (stay) p.on[i] else p.gap[i]) + blankCost + when {
+                    !waiting -> 0f
+                    i == p.n || p.wordStart[i] -> tuning.pause
+                    else -> tuning.innerPause
+                }
                 val gWord = (if (stay) p.onWord[i] else p.gapWord[i]) + blankCost
                 val gFrom = if (stay) p.onFrom[i] else p.gapFrom[i]
                 val gStart = if (stay) p.onStart[i] else p.gapStart[i]

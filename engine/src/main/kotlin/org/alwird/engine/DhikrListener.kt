@@ -25,6 +25,7 @@ class DhikrListener(
     config: ListenerConfig,
     window: Window = Window(),
     private val onRow: ((FloatArray) -> Unit)? = null,
+    tuning: PhraseCounter.Tuning = PhraseCounter.Tuning(),
 ) {
     /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
     data class Window(val left: Int = 160, val step: Int = 48, val right: Int = 48) { val size get() = left + step + right }
@@ -45,7 +46,7 @@ class DhikrListener(
     private var noise = Float.NaN
     private var quietFor = HANGOVER
     private val rivals: List<String> = relatedPhrases(config)
-    private val counter = PhraseCounter(model.alphabet, listOf(config.target) + rivals, toleranceOf(config.sensitivity))
+    private val counter = PhraseCounter(model.alphabet, listOf(config.target) + rivals, toleranceOf(config.sensitivity), tuning)
     private val countsAsTarget: BooleanArray
     private val greedy = StringBuilder()
     private var lastToken = 0
