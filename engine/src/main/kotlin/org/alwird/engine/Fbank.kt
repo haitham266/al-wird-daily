@@ -141,12 +141,14 @@ class Fbank {
         }
     }
 
-    /** Mean energy of a frame in natural-log units, recovered from its bands. */
+    /** Energy of the main speech band (about 150 Hz to 3 kHz) in natural-log units. */
     object Energy {
+        private const val FROM = 5
+        private const val TO = 52
         fun of(frame: FloatArray): Float {
             var sum = 0.0
-            for (v in frame) sum += exp(v.toDouble())
-            return ln(sum / frame.size + 1e-10).toFloat()
+            for (i in FROM until TO) sum += exp(frame[i].toDouble())
+            return ln(sum / (TO - FROM) + 1e-10).toFloat()
         }
     }
 }

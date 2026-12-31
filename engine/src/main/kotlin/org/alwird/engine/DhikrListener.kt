@@ -20,16 +20,24 @@ data class ListenerConfig(
  * Audio is analysed in overlapping windows, but each output frame is taken from exactly one
  * window (its well-informed middle part), so overlap never causes a repetition to be seen twice.
  */
-class DhikrListener(private val model: AcousticModel, config: ListenerConfig) {
+class DhikrListener(
+    private val model: AcousticModel,
+    config: ListenerConfig,
+    window: Window = Window(),
+    private val onRow: ((FloatArray) -> Unit)? = null,
+) {
+    /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
+    data class Window(val left: Int = 160, val step: Int = 48, val right: Int = 48) { val size get() = left + step + right }
+
     private companion object {
-        // In 10 ms feature frames; all are multiples of the model's subsampling.
-        const val LEFT = 160
-        const val STEP = 48
-        const val RIGHT = 48
-        const val WINDOW = LEFT + STEP + RIGHT
-        const val SPEECH_MARGIN = 1.6f
+        const val SPEECH_MARGIN = 1.0f
         const val HANGOVER = 60
     }
+
+    private val LEFT = window.left
+    private val STEP = window.step
+    private val RIGHT = window.right
+    private val WINDOW = window.size
 
     private val fbank = Fbank()
     private val frames = ArrayList<FloatArray>()
@@ -90,6 +98,7 @@ class DhikrListener(private val model: AcousticModel, config: ListenerConfig) {
     private val silence = FloatArray(model.alphabet.size) { if (it == 0) 0f else -12f }
 
     private fun feed(row: FloatArray, hits: MutableList<Hit>) {
+        onRow?.invoke(row)
         var best = 0
         for (k in 1 until row.size) if (row[k] > row[best]) best = k
         if (best != 0 && best != lastToken) greedy.append(model.alphabet[best])
@@ -108,12 +117,12 @@ class DhikrListener(private val model: AcousticModel, config: ListenerConfig) {
             else -> noise + min(floor - noise, 0.03f)
         }
         val loud = fresh[fresh.size * 9 / 10]
-        val speech = loud > max(noise + SPEECH_MARGIN, -12f)
+        val speech = loud > max(noise + SPEECH_MARGIN, -13.5f)
         quietFor = if (speech) 0 else quietFor + STEP
         hearingSpeech = quietFor < HANGOVER + LEFT / 2
         val peak = energies.subList(0, WINDOW).sorted()[WINDOW * 9 / 10]
         // Only quiet speech is lifted; normal levels are left as recorded.
-        return (-2f - peak).coerceIn(0f, 5f)
+        return (-2f - peak).coerceIn(0f, 7f)
     }
 }
 
