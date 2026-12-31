@@ -21,6 +21,8 @@ class Recitation(private val app: WirdApp) {
     val now: StateFlow<NowPlaying?> = state
     private var controller: MediaController? = null
     private var error: String? = null
+    /** The last request was for a surah this reciter does not have; the player still holds the one before it. */
+    private var missing = false
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = publish()
@@ -32,6 +34,7 @@ class Recitation(private val app: WirdApp) {
 
     private fun publish() {
         val c = controller ?: return
+        if (missing) return
         val t = c.currentMediaItem?.mediaId?.let(Track::parse)
         if (c.isPlaying) error = null
         state.value = t?.let { NowPlaying(it.reciter, it.surah, it.ayah, c.playWhenReady && error == null, c.playbackState == Player.STATE_BUFFERING && error == null, error) }
@@ -51,7 +54,14 @@ class Recitation(private val app: WirdApp) {
     fun play(surah: Int, from: Int = 1, reciter: Reciter = Reciters.of(app.settings.value.reciter)) {
         // The microphone would hear the reciter and count him.
         if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause()
-        error = null
+        if (!app.downloads.available(reciter, surah)) {
+            pause()
+            error = if (reciter.own) "أضف ملف هذه السورة من هاتفك أولاً." else "هذه السورة غير متوفرة لهذا القارئ. اختر قارئاً آخر."
+            missing = true
+            state.value = NowPlaying(reciter, surah, 0, playing = false, loading = false, error = error)
+            return
+        }
+        error = null; missing = false
         state.value = NowPlaying(reciter, surah, if (reciter.byAyah) from else 0, playing = true, loading = true)
         val list = queue(reciter, surah, app.content.surahs[surah - 1].ayahs, from, app.settings.value.ayahRepeat)
         connected { c -> c.setMediaItems(list.map { MediaItem.Builder().setMediaId(it.id).build() }); c.prepare(); c.play() }
@@ -61,7 +71,7 @@ class Recitation(private val app: WirdApp) {
         val n = state.value ?: return
         val c = controller
         when {
-            c == null || !c.isConnected -> play(n.surah, n.ayah.coerceAtLeast(1), n.reciter)
+            missing || c == null || !c.isConnected -> play(n.surah, n.ayah.coerceAtLeast(1), n.reciter)
             error != null -> { error = null; c.prepare(); c.play() }
             c.playWhenReady -> c.pause()
             else -> { if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause(); c.play() }
@@ -77,8 +87,7 @@ class Recitation(private val app: WirdApp) {
         val next = n.ayah + by
         when {
             n.reciter.byAyah && next in 1..ayahs -> play(n.surah, next, n.reciter)
-            by > 0 && n.surah < 114 -> play(n.surah + 1, 1, n.reciter)
-            by < 0 && !n.reciter.byAyah && n.surah > 1 -> play(n.surah - 1, 1, n.reciter)
+            by > 0 || !n.reciter.byAyah -> play(app.downloads.neighbour(n.reciter, n.surah, by) ?: n.surah, 1, n.reciter)
             else -> play(n.surah, 1, n.reciter)
         }
     }

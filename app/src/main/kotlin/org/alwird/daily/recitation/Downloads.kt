@@ -1,11 +1,13 @@
 package org.alwird.daily.recitation
 
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.alwird.daily.WirdApp
 import java.io.File
 import java.io.IOException
@@ -24,6 +26,23 @@ class Downloads(private val app: WirdApp) {
     fun file(t: Track) = File(root, "${t.reciter.id}/${t.path}")
     private fun tracks(r: Reciter, surah: Int) = Reciters.tracks(r, surah, app.content.surahs[surah - 1].ayahs)
     fun has(r: Reciter, surah: Int) = tracks(r, surah).all { file(it).exists() }
+
+    /** False when this reciter has no recording of the surah. */
+    fun available(r: Reciter, surah: Int) = if (r.own) file(Track(r, surah, 0)).exists() else r.surahs == null || surah in r.surahs
+
+    /** The nearest surah after (or before) this one that the reciter has. */
+    fun neighbour(r: Reciter, surah: Int, step: Int): Int? = generateSequence(surah + step) { it + step }.takeWhile { it in 1..114 }.firstOrNull { available(r, it) }
+
+    /** Copies a file the user picked into the app, for a reciter whose recordings are not online. */
+    suspend fun add(r: Reciter, surah: Int, from: Uri): Boolean = withContext(Dispatchers.IO) {
+        val to = file(Track(r, surah, 0))
+        val part = File(to.path + ".part")
+        try {
+            to.parentFile!!.mkdirs()
+            app.contentResolver.openInputStream(from)?.use { i -> part.outputStream().use { i.copyTo(it) } } != null && part.length() > 0 && part.renameTo(to)
+        } catch (e: IOException) { false } finally { part.delete(); version.update { it + 1 } }
+    }
+
     fun bytes(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     fun start(r: Reciter, surah: Int) {

@@ -31,8 +31,9 @@ class RecitationService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 val last = player.currentMediaItem?.mediaId?.let(Track::parse) ?: return
-                if (state != Player.STATE_ENDED || !wird.settings.value.nextSurah || last.surah >= 114) return
-                player.setMediaItems(queue(last.reciter, last.surah + 1, 1).map(::resolve))
+                if (state != Player.STATE_ENDED || !wird.settings.value.nextSurah) return
+                val next = wird.downloads.neighbour(last.reciter, last.surah, 1) ?: return
+                player.setMediaItems(queue(last.reciter, next, 1).map(::resolve))
                 player.prepare(); player.play()
             }
         })

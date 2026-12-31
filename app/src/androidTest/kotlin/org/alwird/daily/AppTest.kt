@@ -176,7 +176,7 @@ class AppTest {
     /** Uses the real servers: every reciter must really play. */
     @Test fun j_everyReciterPlays() {
         val failed = ArrayList<String>()
-        for (r in org.alwird.daily.recitation.Reciters.all) {
+        for (r in org.alwird.daily.recitation.Reciters.all.filter { !it.own }) {
             rule.runOnUiThread { app.recitation.play(1, 1, r) }
             try {
                 rule.waitUntil(40000) { app.recitation.now.value?.let { it.playing && !it.loading && (it.ayah >= 2 || !it.reciter.byAyah) } == true }
@@ -190,6 +190,26 @@ class AppTest {
         rule.waitUntil(5000) { app.recitation.now.value?.playing == false }
         rule.runOnUiThread { app.recitation.stop() }
         assertTrue(failed.toString(), failed.isEmpty())
+    }
+
+    @Test fun l_missingSurahIsExplainedAndOwnFilesPlay() {
+        val suhaim = org.alwird.daily.recitation.Reciters.of("suhaim")
+        assertEquals(18, app.downloads.neighbour(suhaim, 1, 1))
+        rule.runOnUiThread { app.recitation.play(2, 1, suhaim) }
+        wait("هذه السورة غير متوفرة لهذا القارئ"); shot("17-missing")
+        rule.runOnUiThread { app.recitation.stop() }
+        val own = org.alwird.daily.recitation.Reciters.of("abbad_sanaani")
+        app.downloads.delete(own, 36); rule.waitUntil(5000) { !app.downloads.available(own, 36) }
+        val source = android.net.Uri.parse("android.resource://${app.packageName}/raw/tone_chime")
+        assertTrue(runBlocking { app.downloads.add(own, 36, source) })
+        rule.runOnUiThread { app.recitation.play(36, 1, own) }
+        rule.waitUntil(15000) { app.recitation.now.value?.let { it.playing && !it.loading && it.error == null } == true }
+        rule.runOnUiThread { app.recitation.stop() }
+        app.downloads.delete(own, 36)
+        runBlocking { app.store.update { it.copy(reciter = "abbad_sanaani") } }
+        rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, "recitation/36").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        wait("إضافة ملف السورة من هاتفك"); shot("18-own-files")
+        runBlocking { app.store.update { it.copy(reciter = "husary") } }
     }
 
     @Test fun k_downloadThenPlayFromTheFile() {

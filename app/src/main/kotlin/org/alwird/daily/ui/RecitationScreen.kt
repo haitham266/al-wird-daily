@@ -1,5 +1,7 @@
 package org.alwird.daily.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.alwird.daily.recitation.Reciters
 import org.alwird.daily.wird
@@ -72,6 +75,9 @@ fun RecitationScreen(opened: Int, back: () -> Unit) {
     val progress by app.downloads.progress.collectAsState()
     val saved by produceState(false, reciter, surah, version) { value = withContext(Dispatchers.IO) { app.downloads.has(reciter, surah) } }
     val bytes by produceState(0L, version) { value = withContext(Dispatchers.IO) { app.downloads.bytes() } }
+    val available = remember(reciter, surah, version) { app.downloads.available(reciter, surah) }
+    var failed by remember(reciter, surah) { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.scope.launch { failed = !app.downloads.add(reciter, surah, uri) } }
     var asking by remember { mutableStateOf(false) }
     Page("التلاوة الصوتية", back) {
         item { Panel {
@@ -80,9 +86,14 @@ fun RecitationScreen(opened: Int, back: () -> Unit) {
                 Text("سورة ${s.name}", Modifier.weight(1f), style = dhikrStyle(24), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 FilledTonalIconButton({ surah++ }, enabled = surah < 114) { Icon(Ico.Next, "السورة التالية") }
             }
-            Button({ app.recitation.play(surah) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Icon(Ico.Play, null, Modifier.size(20.dp)); Text("استماع", Modifier.padding(start = 8.dp)) }
+            Button({ app.recitation.play(surah) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = available) { Icon(Ico.Play, null, Modifier.size(20.dp)); Text("استماع", Modifier.padding(start = 8.dp)) }
             val p = progress["${reciter.id}/$surah"]
             when {
+                !available && !reciter.own -> Muted("هذه السورة غير متوفرة لهذا القارئ.")
+                reciter.own && !available -> {
+                    FilledTonalButton({ pick.launch(arrayOf("audio/*")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Icon(Ico.Plus, null, Modifier.size(20.dp)); Text("إضافة ملف السورة من هاتفك", Modifier.padding(start = 8.dp)) }
+                    Muted(if (failed) "تعذر نسخ الملف. جرّب ملفاً آخر." else "اختر ملفاً صوتياً لهذه السورة، ويبقى محفوظاً في التطبيق.")
+                }
                 saved -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Ico.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("محفوظة، تعمل بلا إنترنت", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
@@ -105,7 +116,8 @@ fun RecitationScreen(opened: Int, back: () -> Unit) {
                     app.edit { it.copy(reciter = r.id) }
                     app.recitation.now.value?.takeIf { it.playing }?.let { app.recitation.play(it.surah, it.ayah.coerceAtLeast(1), r) }
                 }
-                if (!r.byAyah) Muted("سور كاملة، بلا تظليل ولا تكرار للآيات.", Modifier.padding(start = 58.dp))
+                val notes = listOfNotNull(r.note, if (r.byAyah || r.own) null else "سور كاملة بلا تظليل")
+                if (notes.isNotEmpty()) Muted(notes.joinToString("، ").local(), Modifier.padding(start = 42.dp, bottom = 4.dp))
             }
         } }
         item { Panel {
@@ -115,7 +127,7 @@ fun RecitationScreen(opened: Int, back: () -> Unit) {
             SwitchRow("متابعة السورة التالية", set.nextSurah) { v -> app.edit { it.copy(nextSurah = v) } }
         } }
         if (bytes > 0) item { Row(verticalAlignment = Alignment.CenterVertically) { Muted("التلاوات المحفوظة: ${(bytes / 1048576).coerceAtLeast(1)} ميغابايت".local(), Modifier.weight(1f)); TextButton({ asking = true }) { Text("حذف الكل") } } }
-        item { Muted("تُشغَّل التلاوات من EveryAyah.com وMP3Quran.net مباشرة.") }
+        item { Muted("تُشغَّل التلاوات من EveryAyah.com وMP3Quran.net وWay2Quran.com مباشرة. نص المصحف المعروض برواية حفص، فيختلف في مواضع عن قرّاء رواية ورش.") }
     }
     if (asking) Confirm("حذف كل التلاوات المحفوظة؟", "يمكنك تنزيلها مرة أخرى لاحقاً.", "حذف", { asking = false }) { app.downloads.deleteAll() }
 }
