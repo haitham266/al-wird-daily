@@ -1,0 +1,230 @@
+package org.alwird.engine
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** One recognised phrase. Frame numbers are output frames (40 ms each) since the session began. */
+data class Hit(val phrase: Int, val startFrame: Int, val endFrame: Int)
+
+/**
+ * Counts phrases in a continuous stream of letter probabilities.
+ *
+ * The whole stream is explained as a sequence of known phrases and "anything else" (filler), and
+ * the cheapest explanation wins (Viterbi token passing). This is what gives the counter its rules:
+ *
+ *  - No silence is needed between repetitions, because a phrase may start on the very frame after
+ *    the previous one ends.
+ *  - A sound is never counted twice: each frame belongs to exactly one phrase.
+ *  - An incomplete phrase costs more than calling it filler, so it is not counted.
+ *  - A longer known phrase explains more sound than the shorter one inside it, so
+ *    "سبحان الله وبحمده" is not counted as "سبحان الله".
+ *
+ * Costs are measured in units of one clearly wrong letter.
+ */
+class PhraseCounter(
+    alphabet: CharArray,
+    phrases: List<String>,
+    /** Share of a phrase (by letter weight) that may be misheard and still count. */
+    private val tolerance: Float,
+) {
+    private class Node(val prev: Node?, val hit: Hit?, val depth: Int)
+
+    private class Phrase(val letters: IntArray, val weight: FloatArray, val wordLimit: FloatArray, val wordStart: BooleanArray, val bonus: Float) {
+        val n = letters.size
+        // Index i = "i letters done". `on` sits on letter i, `gap` waits after it.
+        val on = FloatArray(n + 1) { INF }
+        val gap = FloatArray(n + 1) { INF }
+        val onWord = FloatArray(n + 1)
+        val gapWord = FloatArray(n + 1)
+        val onFrom = arrayOfNulls<Node>(n + 1)
+        val gapFrom = arrayOfNulls<Node>(n + 1)
+        val onStart = IntArray(n + 1)
+        val gapStart = IntArray(n + 1)
+        val gapSince = IntArray(n + 1)
+        // Best way to have i letters done at the end of the previous frame, deletions included.
+        val done = FloatArray(n + 1)
+        val doneWord = FloatArray(n + 1)
+        val doneFrom = arrayOfNulls<Node>(n + 1)
+        val doneStart = IntArray(n + 1)
+    }
+
+    companion object {
+        private const val INF = 1e9f
+        /** Log-probability gap that counts as one completely wrong letter. */
+        private const val WRONG = 5f
+        private const val WAIT_COST = 0.03f
+        private const val FREE_WAIT = 6
+        private const val WORD_TOLERANCE = 0.62f
+        /** A longer phrase that has made no progress for this many frames no longer delays a hit. */
+        private const val STALLED = 14
+        /** Absolute limit on that delay. */
+        private const val MAX_WAIT = 150
+
+        private fun letterWeight(word: String, i: Int): Float = when (word[i]) {
+            'ا' -> if (i == 0 && word.length > 2 && word[1] != 'ل') 0.6f else 0.25f
+            'ء' -> 0.25f
+            'ل' -> if (i > 0 && word[i - 1] == 'ل') 0.4f else 0.8f
+            'و', 'ي' -> 0.7f
+            'ه' -> 0.8f
+            else -> 1f
+        }
+    }
+
+    private val size = alphabet.size
+    private val weak = BooleanArray(size) { it > 0 && alphabet[it] in "اءويه${ArabicText.WORD_SEPARATOR}" }
+    private val separator = alphabet.indexOf(ArabicText.WORD_SEPARATOR)
+    private val graph: List<Phrase>
+    private var root = 0f
+    private var rootFrom = Node(null, null, 0)
+    private var committed = 0
+    private var frame = 0
+
+    init {
+        graph = phrases.map { text ->
+            val words = ArabicText.words(text)
+            require(words.isNotEmpty()) { "phrase has no Arabic letters: $text" }
+            val ids = ArrayList<Int>(); val w = ArrayList<Float>()
+            val limit = ArrayList<Float>(); val starts = ArrayList<Boolean>()
+            for (word in words) {
+                val ws = word.indices.map { letterWeight(word, it) }
+                for (i in word.indices) {
+                    ids += alphabet.indexOf(word[i]); w += ws[i]
+                    limit += max(0.45f, ws.sum() * WORD_TOLERANCE); starts += (i == 0)
+                }
+            }
+            Phrase(ids.toIntArray(), w.toFloatArray(), limit.toFloatArray(), starts.toBooleanArray(), w.sum() * tolerance)
+        }
+    }
+
+    /** Feeds one frame of log-probabilities; returns the hits that became certain. */
+    fun accept(logProbs: FloatArray): List<Hit> {
+        var best = 0
+        for (k in 1 until size) if (logProbs[k] > logProbs[best]) best = k
+        val top = logProbs[best]
+        val blankCost = min((top - logProbs[0]) / WRONG, when {
+            best == separator -> 0.03f
+            best != 0 && weak[best] -> 0.2f
+            else -> 0.9f
+        })
+
+        var newRoot = root
+        var newFrom = rootFrom
+        for ((id, p) in graph.withIndex()) {
+            // Close over deletions using the previous frame's states.
+            p.done[0] = root; p.doneWord[0] = 0f; p.doneFrom[0] = rootFrom; p.doneStart[0] = frame
+            for (i in 1..p.n) {
+                val on = p.on[i]; val gap = p.gap[i]
+                if (on <= gap) { p.done[i] = on; p.doneWord[i] = p.onWord[i]; p.doneFrom[i] = p.onFrom[i]; p.doneStart[i] = p.onStart[i] }
+                else { p.done[i] = gap; p.doneWord[i] = p.gapWord[i]; p.doneFrom[i] = p.gapFrom[i]; p.doneStart[i] = p.gapStart[i] }
+                val w = p.weight[i - 1]
+                val wordSoFar = (if (p.wordStart[i - 1]) 0f else p.doneWord[i - 1]) + w
+                val skipped = p.done[i - 1] + w
+                if (skipped < p.done[i] && wordSoFar <= p.wordLimit[i - 1]) {
+                    p.done[i] = skipped; p.doneWord[i] = wordSoFar
+                    p.doneFrom[i] = p.doneFrom[i - 1]; p.doneStart[i] = p.doneStart[i - 1]
+                }
+            }
+            for (i in p.n downTo 1) {
+                val letter = p.letters[i - 1]
+                val w = p.weight[i - 1]
+                val cost = min((top - logProbs[letter]) / WRONG, 1f) * w
+                // Wait after letter i. A longer wait inside a phrase slowly gets less likely.
+                val stay = p.on[i] < p.gap[i]
+                val waiting = !stay && frame - p.gapSince[i] > FREE_WAIT
+                val g = (if (stay) p.on[i] else p.gap[i]) + blankCost + if (waiting) WAIT_COST else 0f
+                val gWord = (if (stay) p.onWord[i] else p.gapWord[i]) + blankCost
+                val gFrom = if (stay) p.onFrom[i] else p.gapFrom[i]
+                val gStart = if (stay) p.onStart[i] else p.gapStart[i]
+                // Say letter i, either continuing it or arriving from i-1.
+                val enter = p.done[i - 1]
+                val before = if (p.wordStart[i - 1]) 0f else p.doneWord[i - 1]
+                if (p.on[i] <= enter) { p.on[i] += cost; p.onWord[i] += cost }
+                else {
+                    p.on[i] = enter + cost; p.onWord[i] = before + cost
+                    p.onFrom[i] = p.doneFrom[i - 1]; p.onStart[i] = p.doneStart[i - 1]
+                }
+                if (p.onWord[i] > p.wordLimit[i - 1]) p.on[i] = INF
+                if (gWord > p.wordLimit[i - 1]) p.gap[i] = INF
+                else { p.gap[i] = g; p.gapWord[i] = gWord; p.gapFrom[i] = gFrom; p.gapStart[i] = gStart; if (stay) p.gapSince[i] = frame }
+            }
+            // Finish: the last letter may itself have been swallowed.
+            var end = p.on[p.n]; var from = p.onFrom[p.n]; var start = p.onStart[p.n]
+            val w = p.weight[p.n - 1]
+            if (p.n > 1 && p.on[p.n - 1] + w < end && p.onWord[p.n - 1] + w <= p.wordLimit[p.n - 1]) {
+                end = p.on[p.n - 1] + w; from = p.onFrom[p.n - 1]; start = p.onStart[p.n - 1]
+            }
+            if (end - p.bonus < newRoot - 1e-4f) {
+                newRoot = end - p.bonus
+                newFrom = Node(from, Hit(id, start, frame), from!!.depth + 1)
+            }
+        }
+        root = newRoot
+        rootFrom = newFrom
+        rebase()
+        frame++
+        return confirm(false)
+    }
+
+    /** Ends the stream and returns whatever was still waiting for confirmation. */
+    fun finish(): List<Hit> = confirm(true)
+
+    private fun rebase() {
+        if (root > -1000f) return
+        val shift = root
+        root = 0f
+        for (p in graph) for (i in 1..p.n) {
+            if (p.on[i] < INF / 2) p.on[i] -= shift
+            if (p.gap[i] < INF / 2) p.gap[i] -= shift
+        }
+    }
+
+    private fun ancestor(node: Node, depth: Int): Node? {
+        var n: Node? = node
+        while (n != null && n.depth > depth) n = n.prev
+        return n
+    }
+
+    private fun confirm(force: Boolean): List<Hit> {
+        val out = ArrayList<Hit>()
+        while (rootFrom.depth > committed) {
+            val candidate = ancestor(rootFrom, committed + 1)!!
+            val hit = candidate.hit!!
+            val waited = frame - 1 - hit.endFrame
+            if (!force && waited < MAX_WAIT && challenged(candidate)) break
+            committed++
+            // Any story that disagrees with a confirmed hit is dropped, so it can never be recounted.
+            for (p in graph) for (i in 1..p.n) {
+                if (p.on[i] < INF && ancestor(p.onFrom[i]!!, committed) !== candidate) p.on[i] = INF
+                if (p.gap[i] < INF && ancestor(p.gapFrom[i]!!, committed) !== candidate) p.gap[i] = INF
+            }
+            out += hit
+        }
+        if (rootFrom.depth == committed && rootFrom.prev != null) trim()
+        return out
+    }
+
+    /** True while an unfinished phrase could still end up a better explanation than [candidate]. */
+    private fun challenged(candidate: Node): Boolean {
+        for (p in graph) for (i in 1 until p.n) {
+            if (p.on[i] - p.bonus < root && ancestor(p.onFrom[i]!!, committed + 1) !== candidate) return true
+            if (frame - p.gapSince[i] < STALLED && p.gap[i] - p.bonus < root && ancestor(p.gapFrom[i]!!, committed + 1) !== candidate) return true
+        }
+        return false
+    }
+
+    /** Forgets confirmed history so a session of thousands of repetitions stays small. */
+    private fun trim() {
+        val fresh = Node(null, rootFrom.hit, 0)
+        val old = rootFrom
+        val moved = HashMap<Node, Node>()
+        fun move(n: Node): Node = if (n === old) fresh else moved.getOrPut(n) { Node(move(n.prev!!), n.hit, n.depth - committed) }
+        for (p in graph) for (i in 1..p.n) {
+            if (p.on[i] < INF) p.onFrom[i] = move(p.onFrom[i]!!)
+            if (p.gap[i] < INF) p.gapFrom[i] = move(p.gapFrom[i]!!)
+        }
+        rootFrom = fresh
+        committed = 0
+    }
+
+    val framesSeen get() = frame
+}

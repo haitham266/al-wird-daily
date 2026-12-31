@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# downloaded at build time by scripts/fetch-model.sh
+app/src/main/assets/asr/model.int8.onnx
+eval-data/
+__pycache__/
