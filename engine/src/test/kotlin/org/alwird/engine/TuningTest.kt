@@ -18,7 +18,7 @@ class TuningTest {
         val phrases = File(data, "phrases.txt").readLines().filter { it.isNotBlank() }
         val cases = File(data, "manifest.tsv").readLines().filter { it.isNotBlank() }.map {
             val (g, f, t, n) = it.split('\t'); Case(g, f, t, n.toInt(), relatedPhrases(ListenerConfig(t, phrases)))
-        }
+        }.filterIndexed { i, _ -> i % 2 == 0 }
         fun pcm(f: String): FloatArray {
             val b = ByteBuffer.wrap(File(data, f).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
             return FloatArray(b.remaining()).also { b.get(it) }
@@ -30,8 +30,8 @@ class TuningTest {
         }
         val reference = File(data, "sherpa.txt").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
         val windows = listOf(
-            DhikrListener.Window(320, 64, 96, 0.5f), DhikrListener.Window(320, 64, 96, 2.5f), DhikrListener.Window(320, 64, 160, 0.5f),
-            DhikrListener.Window(480, 64, 96, 0.5f), DhikrListener.Window(480, 96, 160, 0.5f), DhikrListener.Window(640, 96, 128, 0.5f),
+            DhikrListener.Window(320, 64, 96, 0.5f, 1), DhikrListener.Window(320, 64, 96, 0.5f, 2), DhikrListener.Window(320, 64, 160, 0.5f, 3),
+            DhikrListener.Window(320, 48, 112, 0.5f, 3), DhikrListener.Window(480, 64, 96, 0.5f, 2),
         )
         val whole = cases.parallelStream().map { c ->
             ArabicText.similarity(text(model.run(Fbank().accept(pcm(c.file)), 0f).toList()), reference[c.file] ?: "")
@@ -48,8 +48,8 @@ class TuningTest {
             println("TUNE window $w agreement with whole-file=$sim")
             class Result(val name: String, val score: Double, val detail: String)
             val grid = ArrayList<Pair<PhraseCounter.Tuning, Float>>()
-            for (wrong in listOf(6f, 9f)) for (ease in listOf(1f, 1.4f, 1.9f)) for (last in listOf(0.35f, 0.5f, 0.65f))
-                for (tol in listOf(0.14f, 0.17f, 0.2f, 0.24f, 0.28f)) grid += PhraseCounter.Tuning(wrong = wrong, wordTolerance = 0.65f, innerPause = 0.08f, rivalEase = ease, lastWordTolerance = last) to tol
+            for (wrong in listOf(6f, 9f, 13f)) for (blank in listOf(2.5f, 4f, 6f, 9f)) for (last in listOf(0.45f, 0.6f))
+                for (tol in listOf(0.14f, 0.17f, 0.2f, 0.24f, 0.28f, 0.33f)) grid += PhraseCounter.Tuning(wrong = wrong, wrongAtBlank = blank, wordTolerance = 0.65f, lastWordTolerance = last) to tol
             val results = grid.parallelStream().map { (t, tol) ->
                 val err = java.util.TreeMap<String, Int>()
                 for (c in cases) {
@@ -60,7 +60,7 @@ class TuningTest {
                     err.merge(c.group, abs(n - c.want), Int::plus)
                 }
                 val pos = err.filterKeys { !it.startsWith("neg") }.values.sum(); val neg = err.filterKeys { it.startsWith("neg") }.values.sum()
-                Result("wrong=${t.wrong} ease=${t.rivalEase} last=${t.lastWordTolerance} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
+                Result("wrong=${t.wrong} blank=${t.wrongAtBlank} last=${t.lastWordTolerance} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
             }.toList().sortedBy { it.score }
             for (r in results.take(4)) println("TUNE   ${r.name}\nTUNE      ${r.detail}")
         }

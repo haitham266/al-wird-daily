@@ -30,8 +30,10 @@ class PhraseCounter(
 ) {
     /** Costs found by measuring on the evaluation set (tools/voice-eval). */
     data class Tuning(
-        /** Log-probability gap that counts as one completely wrong letter. */
-        val wrong: Float = 5f,
+        /** Log-probability gap that counts as a completely wrong letter while some other sound is heard. */
+        val wrong: Float = 9f,
+        /** The same while nothing is heard: a missing sound is stronger evidence than an unclear one. */
+        val wrongAtBlank: Float = 4f,
         /** Share of a single word that may be wrong, so half-said words never pass. */
         val wordTolerance: Float = 0.62f,
         /** Cost per frame of a long silence between two words of a phrase. */
@@ -39,9 +41,9 @@ class PhraseCounter(
         /** The same inside a word, where speakers do not pause. */
         val innerPause: Float = 0.08f,
         /** How much more easily a longer known phrase is accepted than the target inside it. */
-        val rivalEase: Float = 1.4f,
+        val rivalEase: Float = 1f,
         /** Tighter limit for the last word, which is the one missing from a cut-off phrase. */
-        val lastWordTolerance: Float = 0.5f,
+        val lastWordTolerance: Float = 0.6f,
     )
 
     private class Node(val prev: Node?, val hit: Hit?, val depth: Int)
@@ -118,6 +120,7 @@ class PhraseCounter(
         var best = 0
         for (k in 1 until size) if (logProbs[k] > logProbs[best]) best = k
         val top = logProbs[best]
+        val scale = if (best == 0) tuning.wrongAtBlank else tuning.wrong
         val blankCost = min((top - logProbs[0]) / tuning.wrong, when {
             best == separator -> 0.03f
             best != 0 && weak[best] -> 0.2f
@@ -144,7 +147,7 @@ class PhraseCounter(
             for (i in p.n downTo 1) {
                 val letter = p.letters[i - 1]
                 val w = p.weight[i - 1]
-                val cost = min((top - logProbs[letter]) / tuning.wrong, 1f) * w
+                val cost = min((top - logProbs[letter]) / scale, 1f) * w
                 // Wait after letter i. A longer wait inside a phrase slowly gets less likely.
                 val stay = p.on[i] < p.gap[i]
                 val waiting = !stay && frame - p.gapSince[i] > FREE_WAIT

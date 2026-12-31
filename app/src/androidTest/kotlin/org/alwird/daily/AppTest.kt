@@ -63,7 +63,8 @@ class AppTest {
             val r = out.firstOrNull() ?: continue
             val b = n.boundsInRoot
             val full = n.size.width
-            if (r.didOverflowWidth || r.didOverflowHeight || full > screen || (b.width > 0 && b.width < full - 1)) println("LAYOUT $name: '${r.layoutInput.text.take(40)}' lines=${r.lineCount} overflowW=${r.didOverflowWidth} overflowH=${r.didOverflowHeight} width=$full visible=${b.width}")
+            val wide = (0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 2 }
+            if (wide || r.didOverflowHeight || full > screen || (b.width > 0 && b.width < full - 1)) println("LAYOUT $name: '${r.layoutInput.text.take(40)}' lines=${r.lineCount} overflowW=$wide overflowH=${r.didOverflowHeight} width=$full visible=${b.width}")
         }
         println("LAYOUT $name checked")
     }
@@ -158,7 +159,7 @@ class AppTest {
 
     @Test fun g_customDhikrCanBeAddedAndFound() {
         tab("المسبحة"); scrollTo("ذكر جديد"); rule.onNodeWithText("ذكر جديد").performClick()
-        wait("حفظ الذكر"); shot("10-new-dhikr")
+        wait("أو سجّله بصوتك"); shot("10-new-dhikr")
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("رب اغفر لي وتب علي")
         scrollTo("حفظ الذكر"); rule.onNodeWithText("حفظ الذكر").performClick()
         wait("أورادي"); scrollTo("رب اغفر لي وتب علي")

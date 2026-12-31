@@ -31,6 +31,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -120,18 +123,25 @@ fun App(target: String?, opened: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (maxWidth >= 840.dp) Row {
             if (!full) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                for (t in tabs) NavigationRailItem(current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { Text(t.title) })
+                for (t in tabs) NavigationRailItem(current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { TabLabel(t.title) })
             }
             Box(Modifier.weight(1f)) { Screens(nav) }
         } else Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0), bottomBar = {
             if (!full) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 for (t in tabs) NavigationBarItem(
-                    current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { Text(t.title, maxLines = 1, softWrap = false) },
+                    current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { TabLabel(t.title) },
                     colors = NavigationBarItemDefaults.colors(indicatorColor = if (t.route == "tasbih") Color.Transparent else MaterialTheme.colorScheme.secondaryContainer),
                 )
             }
         }) { pad -> Box(Modifier.padding(pad).consumeWindowInsets(pad)) { Screens(nav) } }
     }
+}
+
+/** Five labels share the width of a phone, so they grow with the text size only as far as they fit. */
+@Composable
+private fun TabLabel(title: String) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.1f))) { Text(title, maxLines = 1, softWrap = false) }
 }
 
 /** The misbaha is the heart of the app, so its tab is always filled. */

@@ -17,8 +17,9 @@ data class ListenerConfig(
 /**
  * Microphone samples in, confirmed repetitions out. All work happens on the device.
  *
- * Audio is analysed in overlapping windows, but each output frame is taken from exactly one
- * window (its well-informed middle part), so overlap never causes a repetition to be seen twice.
+ * Audio is analysed in overlapping windows. Every moment is seen by several windows, their opinions
+ * are averaged, and the averaged stream is passed to the counter exactly once, so overlap makes the
+ * result steadier without ever counting a sound twice.
  */
 class DhikrListener(
     private val model: AcousticModel,
@@ -28,11 +29,13 @@ class DhikrListener(
     tuning: PhraseCounter.Tuning = PhraseCounter.Tuning(),
 ) {
     /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
-    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 96, val loudness: Float = -2f) { val size get() = left + step + right }
+    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 96, val loudness: Float = 0.5f, val blend: Int = 2) { val size get() = left + step + right }
 
     private companion object {
         const val SPEECH_MARGIN = 1.0f
         const val HANGOVER = 60
+        /** Output frames at the end of a window that lack context and are ignored. */
+        const val EDGE = 6
     }
 
     private val LEFT = window.left
@@ -82,16 +85,27 @@ class DhikrListener(
         return hits
     }
 
+    /** Sums of log-probabilities for output frames from the start of the current window, and how many windows spoke. */
+    private val sums = ArrayList<FloatArray>()
+    private val votes = ArrayList<Int>()
+
     private fun step(hits: MutableList<Hit>) {
         val gain = analyseLevel()
         val outputs = STEP / model.subsampling
         val from = LEFT / model.subsampling
+        val total = WINDOW / model.subsampling
+        while (sums.size < total) { sums += FloatArray(model.alphabet.size); votes += 0 }
         if (hearingSpeech) {
             val probs = model.run(frames.subList(0, WINDOW), gain)
-            for (i in from until from + outputs) feed(probs[min(i, probs.size - 1)], hits)
-        } else {
-            repeat(outputs) { feed(silence, hits) }
+            // Each window speaks for its fresh part and, with [Window.blend] > 1, for what follows it.
+            val until = min(min(from + outputs * window.blend, total - EDGE), probs.size)
+            for (i in from until until) { val s = sums[i]; for (k in s.indices) s[k] += probs[i][k]; votes[i]++ }
         }
+        for (i in from until from + outputs) {
+            val s = sums[i]
+            if (votes[i] == 0) feed(silence, hits) else { for (k in s.indices) s[k] /= votes[i]; feed(s, hits) }
+        }
+        sums.subList(0, outputs).clear(); votes.subList(0, outputs).clear()
         frames.subList(0, STEP).clear()
         energies.subList(0, STEP).clear()
     }
