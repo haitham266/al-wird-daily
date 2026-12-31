@@ -70,7 +70,7 @@ class SettingsStore(private val context: Context) {
         val motion = booleanPreferencesKey("motion"); val alert = stringPreferencesKey("alert"); val tone = stringPreferencesKey("tone")
         val buzz = stringPreferencesKey("buzz"); val aGoal = booleanPreferencesKey("aGoal"); val aNext = booleanPreferencesKey("aNext")
         val aWird = booleanPreferencesKey("aWird"); val every = intPreferencesKey("every"); val tap = booleanPreferencesKey("tap")
-        val sens = floatPreferencesKey("sens"); val longer = booleanPreferencesKey("longer"); val cont = booleanPreferencesKey("cont")
+        val sens = floatPreferencesKey("sens2") /* scale changed in 1.1 */; val longer = booleanPreferencesKey("longer"); val cont = booleanPreferencesKey("cont")
         val screen = booleanPreferencesKey("screen"); val lat = doublePreferencesKey("lat"); val lon = doublePreferencesKey("lon")
         val place = stringPreferencesKey("place"); val method = intPreferencesKey("method"); val hanafi = booleanPreferencesKey("hanafi")
         val hijri = intPreferencesKey("hijri"); val order = stringPreferencesKey("order"); val hidden = stringPreferencesKey("hidden")

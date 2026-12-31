@@ -150,7 +150,7 @@ class DhikrListener(
 }
 
 /** Maps the user-facing 0..1 slider to the share of a phrase that may be misheard. */
-fun toleranceOf(sensitivity: Float): Float = 0.13f + 0.24f * sensitivity.coerceIn(0f, 1f)
+fun toleranceOf(sensitivity: Float): Float = 0.17f + 0.16f * sensitivity.coerceIn(0f, 1f)
 
 /** Known phrases that contain the target, longest first. */
 fun relatedPhrases(config: ListenerConfig): List<String> {
