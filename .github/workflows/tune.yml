@@ -1,5 +1,5 @@
 name: tune
-on: { workflow_dispatch: {} }
+on: { workflow_dispatch: {}, push: { branches: [fast-speech] } }
 permissions: { contents: read }
 jobs:
   tune:
@@ -12,14 +12,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Fetch model and test voices
         run: ./tools/voice-eval/prepare.sh
-      - run: |
-          python - <<'E'
-          import sherpa_onnx, numpy as np
-          a='app/src/main/assets/asr/'
-          r=sherpa_onnx.OfflineRecognizer.from_zipformer_ctc(model=a+'model.int8.onnx',tokens=a+'tokens.txt',num_threads=4)
-          o=open('eval-data/sherpa.txt','w')
-          for l in open('eval-data/manifest.tsv'):
-              f=l.split('\t')[1]; w=np.fromfile('eval-data/'+f,np.float32); s=r.create_stream(); s.accept_waveform(16000,w); r.decode_stream(s); o.write(f+'\t'+s.result.text+'\n')
-          E
       - run: lscpu | grep -oE 'Model name.*|avx512_vnni|avx_vnni' | sed 's/^/   TUNE cpu /'
       - run: TUNE=1 ./gradlew :engine:test --tests '*TuningTest*' --console=plain

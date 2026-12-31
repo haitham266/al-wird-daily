@@ -42,6 +42,10 @@ class PhraseCounter(
         val innerPause: Float = 0.08f,
         /** How much more easily a longer known phrase is accepted than the target inside it. */
         val rivalEase: Float = 1f,
+        /** Cost of hearing a neighbouring sound (غ for ق or خ, س for ص) instead of the letter itself. */
+        val neighbour: Float = 0.3f,
+        /** Weight of the closing ه of "الله", which fast speech swallows. */
+        val closingHa: Float = 0.35f,
         /** Tighter limit for the last word, which is the one missing from a cut-off phrase. */
         val lastWordTolerance: Float = 0.45f,
     )
@@ -76,12 +80,14 @@ class PhraseCounter(
         /** Absolute limit on that delay. */
         private const val MAX_WAIT = 150
 
-        private fun letterWeight(word: String, i: Int): Float = when (word[i]) {
+        private val neighbours = listOf("غخقك", "سصثز", "تطد", "حهع", "ذزظضد", "قك")
+
+        private fun letterWeight(word: String, i: Int, closingHa: Float): Float = when (word[i]) {
             'ا' -> if (i == 0 && word.length > 2 && word[1] != 'ل') 0.6f else 0.25f
             'ء' -> 0.25f
             'ل' -> if (i > 0 && word[i - 1] == 'ل') 0.4f else 0.8f
             'و', 'ي' -> 0.7f
-            'ه' -> 0.8f
+            'ه' -> if (i == word.lastIndex && word.endsWith("لله")) closingHa else 0.8f
             else -> 1f
         }
     }
@@ -90,6 +96,8 @@ class PhraseCounter(
     private val weak = BooleanArray(size) { it > 0 && alphabet[it] in "اءويه${ArabicText.WORD_SEPARATOR}" }
     private val separator = alphabet.indexOf(ArabicText.WORD_SEPARATOR)
     private val graph: List<Phrase>
+    private val near = Array(size) { a -> (0 until size).filter { b -> a != b && neighbours.any { alphabet[a] in it && alphabet[b] in it } }.toIntArray() }
+    private val letterCost = FloatArray(size)
     private var root = 0f
     private var rootFrom = Node(null, null, 0)
     private var committed = 0
@@ -105,7 +113,7 @@ class PhraseCounter(
             val limit = ArrayList<Float>(); val starts = ArrayList<Boolean>()
             for ((at, word) in words.withIndex()) {
                 val share = if (at == words.lastIndex) tuning.lastWordTolerance else tuning.wordTolerance
-                val ws = word.indices.map { letterWeight(word, it) }
+                val ws = word.indices.map { letterWeight(word, it, tuning.closingHa) }
                 for (i in word.indices) {
                     ids += alphabet.indexOf(word[i]); w += ws[i]
                     limit += max(0.45f, ws.sum() * share); starts += (i == 0)
@@ -127,6 +135,10 @@ class PhraseCounter(
             else -> 0.9f
         })
 
+        for (k in 1 until size) letterCost[k] = min((top - logProbs[k]) / scale, 1f)
+        // Fast speech blurs a letter into its neighbours; accept them at a small price.
+        val soft = FloatArray(size) { k -> var c = letterCost[k]; for (n in near[k]) c = min(c, letterCost[n] + tuning.neighbour); c }
+
         var newRoot = root
         var newFrom = rootFrom
         for ((id, p) in graph.withIndex()) {
@@ -147,7 +159,7 @@ class PhraseCounter(
             for (i in p.n downTo 1) {
                 val letter = p.letters[i - 1]
                 val w = p.weight[i - 1]
-                val cost = min((top - logProbs[letter]) / scale, 1f) * w
+                val cost = soft[letter] * w
                 // Wait after letter i. A longer wait inside a phrase slowly gets less likely.
                 val stay = p.on[i] < p.gap[i]
                 val waiting = !stay && frame - p.gapSince[i] > FREE_WAIT

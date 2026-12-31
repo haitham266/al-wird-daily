@@ -8,6 +8,7 @@ work, out = sys.argv[1:3]
 os.makedirs(out, exist_ok=True)
 rng = np.random.default_rng(7)
 rows = []
+ONLY_FAST = os.environ.get('ONLY_FAST') == '1'
 TARGETS = {
     'سبحان الله': 'سُبْحَانَ اللَّهِ', 'الحمد لله': 'الْحَمْدُ لِلَّهِ', 'الله أكبر': 'اللَّهُ أَكْبَرُ',
     'لا إله إلا الله': 'لَا إِلَهَ إِلَّا اللَّهُ', 'أستغفر الله': 'أَسْتَغْفِرُ اللَّهَ',
@@ -62,7 +63,7 @@ def say(tts, text, speed=1.0):
     return resample(a.samples, a.sample_rate)
 
 singles = {}
-for v, tts in voices.items():
+for v, tts in ({} if ONLY_FAST else voices).items():
     for t, spoken in TARGETS.items():
         for speed, label in ((1.0, 'normal'), (1.5, 'fast'), (1.9, 'very-fast')):
             w = say(tts, ' '.join([spoken] * 6), speed)
@@ -86,14 +87,14 @@ for v, tts in voices.items():
 lib = {'01-subhanallah': 'سبحان الله', '02-alhamdulillah': 'الحمد لله', '03-allahu-akbar': 'الله أكبر', '19-la-ilaha-illallah': 'لا إله إلا الله',
        '08-hasbunallahu-wa-nimal-wakeel': 'حسبنا الله ونعم الوكيل', '07-la-hawla-wa-la-quwwata-illa-billah': 'لا حول ولا قوة إلا بالله',
        '23-subhanallahil-adheem': 'سبحان الله العظيم'}
-for f, t in lib.items():
+for f, t in ({} if ONLY_FAST else lib).items():
     for tempo in (1.0, 1.5, 2.0):
         one = trim(load(f'{work}/lib/audio/tasbih/{f}.mp3', f'atempo={tempo}'))
         add(f'saudi-voice-x{tempo}', pad(np.concatenate([one] * 8)), t, 8)
 
 # Real human recordings of adhkar; expected counts come from the published text.
 strip = lambda s: re.sub('[^ء-ي ]', '', re.sub('[ً-ْٰـ]', '', s)).replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
-for c in json.load(open(f'{work}/human/adhkar.json')):
+for c in ([] if ONLY_FAST else json.load(open(f'{work}/human/adhkar.json'))):
     for item in c['array']:
         text = strip(item['text']); f = f"{work}/human{item['audio']}"
         if not os.path.exists(f): continue
@@ -103,12 +104,14 @@ for c in json.load(open(f'{work}/human/adhkar.json')):
                 w = load(f) if w is None else w
                 if 16000 < len(w) < 16000 * 40: add('neg-human-speech', w, t, 0)
 
-for f in sorted(glob.glob(f'{work}/lib/audio/hadith/*.mp3'))[:30]:
+for f in ([] if ONLY_FAST else sorted(glob.glob(f'{work}/lib/audio/hadith/*.mp3'))[:30]):
     add('neg-ordinary-speech', load(f)[:16000 * 30], 'أستغفر الله', 0)
-for f in glob.glob('app/src/main/res/raw/*.wav'):
+for f in ([] if ONLY_FAST else glob.glob('app/src/main/res/raw/*.wav')):
     for t in list(TARGETS)[:5]: add('neg-app-sounds', pad(np.tile(load(f), 3)), t, 0)
 add('neg-noise', rng.normal(size=16000 * 60) * 0.05, 'الله أكبر', 0)
 
+sys.modules.setdefault('make_eval', sys.modules['__main__'])
+import make_fast; make_fast.build()
 open(f'{out}/manifest.tsv', 'w').write('\n'.join(rows) + '\n')
 here = os.path.dirname(os.path.abspath(__file__))
 open(f'{out}/phrases.txt', 'w').write(open(f'{here}/phrases.txt').read())
