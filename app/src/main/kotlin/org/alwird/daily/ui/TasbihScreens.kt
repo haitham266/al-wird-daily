@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,7 +37,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,7 +72,6 @@ fun TasbihScreen(go: (String) -> Unit) {
     val counts by remember { app.dao.day(LocalDate.now().toString()) }.collectAsState(emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     val shown = (list ?: emptyList()).filter { query.isBlank() || ArabicText.searchKey(it.text).contains(ArabicText.searchKey(query)) }
-    val scope = rememberCoroutineScope()
 
     Page("المسبحة الذكية", actions = { IconButton({ go("voice") }) { Icon(Ico.Palette, "إعدادات المسبحة الصوتية") } }) {
         item { Muted("اختر الذكر، ثم اضغط بدء الاستماع وردّده بصوتك. يمكنك العدّ باللمس أيضاً.") }
@@ -106,7 +105,7 @@ fun TasbihScreen(go: (String) -> Unit) {
                         Text(d.text, style = dhikrStyle(20), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Muted("الهدف ${d.goal}${if (today > 0) "، اليوم $today" else ""}".local())
                     }
-                    IconButton({ scope.launch { app.dao.save(d.copy(favorite = !d.favorite)) } }) {
+                    IconButton({ app.scope.launch { app.dao.save(d.copy(favorite = !d.favorite)) } }) {
                         Icon(if (d.favorite) Ico.FavoriteOn else Ico.Favorite, if (d.favorite) "إزالة من المفضلة" else "إضافة إلى المفضلة", tint = if (d.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline)
                     }
                     IconButton({ go("dhikr/${d.id}") }) { Icon(Ico.Edit, "تعديل", tint = MaterialTheme.colorScheme.outline) }
@@ -139,7 +138,6 @@ fun NumberField(value: Int, label: String, modifier: Modifier = Modifier, max: I
 @Composable
 fun DhikrEditScreen(id: Long, back: () -> Unit) {
     val app = LocalContext.current.wird
-    val scope = rememberCoroutineScope()
     var base by remember { mutableStateOf(Dhikr(text = "")) }
     var text by rememberSaveable { mutableStateOf("") }
     var goal by rememberSaveable { mutableIntStateOf(100) }
@@ -184,7 +182,7 @@ fun DhikrEditScreen(id: Long, back: () -> Unit) {
         if (id != 0L && all.size > 1) item {
             val order = all.sortedWith(compareBy({ it.position }, { it.id }))
             val at = order.indexOfFirst { it.id == id }
-            fun move(by: Int) = scope.launch { val l = order.toMutableList(); val x = l.removeAt(at); l.add(at + by, x); app.dao.updateAll(l.mapIndexed { i, d -> d.copy(position = i) }) }
+            fun move(by: Int) = app.scope.launch { val l = order.toMutableList(); val x = l.removeAt(at); l.add(at + by, x); app.dao.updateAll(l.mapIndexed { i, d -> d.copy(position = i) }) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("الترتيب في القائمة: ${at + 1}".local(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 IconButton({ move(-1) }, enabled = at > 0) { Icon(Ico.Up, "إلى أعلى") }
@@ -193,28 +191,28 @@ fun DhikrEditScreen(id: Long, back: () -> Unit) {
         }
         item {
             Button({
-                scope.launch {
+                app.scope.launch {
                     val fresh = if (id != 0L) app.dao.dhikr(id) ?: base else base.copy(position = (all.maxOfOrNull { it.position } ?: 0) + 1)
                     app.dao.save(fresh.copy(text = text.trim(), goal = goal, color = color, icon = icon)); back()
                 }
             }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = valid && goal > 0) { Text("حفظ الذكر") }
         }
     }
-    if (asking) Confirm("حذف الذكر؟", "سيُحذف من قائمتك ومن الأوراد التي تحتويه. يبقى ما أنجزته في السجل.", "حذف", { asking = false }) { scope.launch { app.dao.delete(base); back() } }
+    if (asking) Confirm("حذف الذكر؟", "سيُحذف من قائمتك ومن الأوراد التي تحتويه. يبقى ما أنجزته في السجل.", "حذف", { asking = false }) { app.scope.launch { app.dao.delete(base); back() } }
 }
 
 /** Records a phrase, turns it into letters on the device and suggests the closest known dhikr for review. */
 @Composable
 private fun Dictation(use: (String) -> Unit) {
     val app = LocalContext.current.wird
-    val scope = rememberCoroutineScope()
     val recorder = remember { Recorder() }
+    DisposableEffect(Unit) { onDispose { recorder.stop() } }
     val level by recorder.level.collectAsState()
     var phase by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<String>()) }
     val start = rememberMicGate({ phase = "denied" }) {
         phase = "rec"; results = emptyList()
-        scope.launch {
+        app.scope.launch {
             val pcm = recorder.record(30)
             phase = "work"
             val found = withContext(Dispatchers.Default) {
@@ -260,7 +258,6 @@ private fun Dictation(use: (String) -> Unit) {
 @Composable
 fun WirdEditScreen(id: Long, back: () -> Unit) {
     val app = LocalContext.current.wird
-    val scope = rememberCoroutineScope()
     var base by remember { mutableStateOf(Wird(name = "")) }
     var name by rememberSaveable { mutableStateOf("") }
     var auto by rememberSaveable { mutableStateOf(true) }
@@ -292,7 +289,7 @@ fun WirdEditScreen(id: Long, back: () -> Unit) {
         item { FilledTonalButton({ picking = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Icon(Ico.Plus, null, Modifier.size(18.dp)); Text("إضافة ذكر", Modifier.padding(start = 8.dp)) } }
         item { Muted("الأعداد من اختيارك، ولا تُنسب إلى السنة إلا بدليل.") }
         item {
-            Button({ scope.launch { val saved = app.dao.saveWird(base.copy(name = name.trim(), autoAdvance = auto), items.toList()); app.edit { it.copy(activeWird = saved) }; back() } },
+            Button({ app.scope.launch { val saved = app.dao.saveWird(base.copy(name = name.trim(), autoAdvance = auto), items.toList()); app.edit { it.copy(activeWird = saved) }; back() } },
                 Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = name.isNotBlank() && items.isNotEmpty() && items.all { it.target > 0 }) { Text("حفظ الوِرد") }
         }
     }
@@ -303,5 +300,5 @@ fun WirdEditScreen(id: Long, back: () -> Unit) {
             }
         }
     })
-    if (asking) Confirm("حذف الوِرد؟", "تبقى الأذكار نفسها وسجل ما أنجزته.", "حذف", { asking = false }) { scope.launch { app.dao.delete(base); back() } }
+    if (asking) Confirm("حذف الوِرد؟", "تبقى الأذكار نفسها وسجل ما أنجزته.", "حذف", { asking = false }) { app.scope.launch { app.dao.delete(base); back() } }
 }

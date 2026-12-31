@@ -38,6 +38,10 @@ class PhraseCounter(
         val pause: Float = 0.03f,
         /** The same inside a word, where speakers do not pause. */
         val innerPause: Float = 0.08f,
+        /** How much more easily a longer known phrase is accepted than the target inside it. */
+        val rivalEase: Float = 1.4f,
+        /** Tighter limit for the last word, which is the one missing from a cut-off phrase. */
+        val lastWordTolerance: Float = 0.5f,
     )
 
     private class Node(val prev: Node?, val hit: Hit?, val depth: Int)
@@ -90,19 +94,22 @@ class PhraseCounter(
     private var frame = 0
 
     init {
-        graph = phrases.map { text ->
+        graph = phrases.mapIndexed { index, text ->
+            // The first phrase is the target; the rest exist only to tell it apart.
+            val ease = if (index == 0) 1f else tuning.rivalEase
             val words = ArabicText.words(text)
             require(words.isNotEmpty()) { "phrase has no Arabic letters: $text" }
             val ids = ArrayList<Int>(); val w = ArrayList<Float>()
             val limit = ArrayList<Float>(); val starts = ArrayList<Boolean>()
-            for (word in words) {
+            for ((at, word) in words.withIndex()) {
+                val share = if (at == words.lastIndex) tuning.lastWordTolerance else tuning.wordTolerance
                 val ws = word.indices.map { letterWeight(word, it) }
                 for (i in word.indices) {
                     ids += alphabet.indexOf(word[i]); w += ws[i]
-                    limit += max(0.45f, ws.sum() * tuning.wordTolerance); starts += (i == 0)
+                    limit += max(0.45f, ws.sum() * share); starts += (i == 0)
                 }
             }
-            Phrase(ids.toIntArray(), w.toFloatArray(), limit.toFloatArray(), starts.toBooleanArray(), w.sum() * tolerance)
+            Phrase(ids.toIntArray(), w.toFloatArray(), limit.toFloatArray(), starts.toBooleanArray(), w.sum() * tolerance * ease)
         }
     }
 

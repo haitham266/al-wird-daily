@@ -29,8 +29,10 @@ class TuningTest {
             return sb.toString().replace(ArabicText.WORD_SEPARATOR, ' ').trim()
         }
         val reference = File(data, "sherpa.txt").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        val windows = listOf(160 to (48 to 48), 160 to (48 to 80), 240 to (48 to 64), 320 to (64 to 96))
-            .map { (l, x) -> DhikrListener.Window(l, x.first, x.second) }
+        val windows = listOf(
+            DhikrListener.Window(320, 64, 96, 0.5f), DhikrListener.Window(320, 64, 96, 2.5f), DhikrListener.Window(320, 64, 160, 0.5f),
+            DhikrListener.Window(480, 64, 96, 0.5f), DhikrListener.Window(480, 96, 160, 0.5f), DhikrListener.Window(640, 96, 128, 0.5f),
+        )
         val whole = cases.parallelStream().map { c ->
             ArabicText.similarity(text(model.run(Fbank().accept(pcm(c.file)), 0f).toList()), reference[c.file] ?: "")
         }.toList()
@@ -46,8 +48,8 @@ class TuningTest {
             println("TUNE window $w agreement with whole-file=$sim")
             class Result(val name: String, val score: Double, val detail: String)
             val grid = ArrayList<Pair<PhraseCounter.Tuning, Float>>()
-            for (wrong in listOf(4f, 6f, 9f)) for (word in listOf(0.45f, 0.55f, 0.65f)) for (inner in listOf(0.06f, 0.15f))
-                for (tol in listOf(0.16f, 0.2f, 0.24f, 0.28f, 0.33f)) grid += PhraseCounter.Tuning(wrong, word, 0.03f, inner) to tol
+            for (wrong in listOf(6f, 9f)) for (ease in listOf(1f, 1.4f, 1.9f)) for (last in listOf(0.35f, 0.5f, 0.65f))
+                for (tol in listOf(0.14f, 0.17f, 0.2f, 0.24f, 0.28f)) grid += PhraseCounter.Tuning(wrong = wrong, wordTolerance = 0.65f, innerPause = 0.08f, rivalEase = ease, lastWordTolerance = last) to tol
             val results = grid.parallelStream().map { (t, tol) ->
                 val err = java.util.TreeMap<String, Int>()
                 for (c in cases) {
@@ -58,9 +60,9 @@ class TuningTest {
                     err.merge(c.group, abs(n - c.want), Int::plus)
                 }
                 val pos = err.filterKeys { !it.startsWith("neg") }.values.sum(); val neg = err.filterKeys { it.startsWith("neg") }.values.sum()
-                Result("wrong=${t.wrong} word=${t.wordTolerance} inner=${t.innerPause} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
+                Result("wrong=${t.wrong} ease=${t.rivalEase} last=${t.lastWordTolerance} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
             }.toList().sortedBy { it.score }
-            for (r in results.take(8)) println("TUNE   ${r.name}\nTUNE      ${r.detail}")
+            for (r in results.take(4)) println("TUNE   ${r.name}\nTUNE      ${r.detail}")
         }
         model.close()
     }

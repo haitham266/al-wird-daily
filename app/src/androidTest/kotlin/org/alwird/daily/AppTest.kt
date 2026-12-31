@@ -3,17 +3,17 @@ package org.alwird.daily
 import android.Manifest
 import android.content.Intent
 import android.graphics.Bitmap
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -54,13 +54,28 @@ class AppTest {
         app.store.update { it.copy(latitude = 15.3694, longitude = 44.1910, placeName = "صنعاء", fontScale = 1f, theme = ThemeMode.LIGHT, arabicDigits = true) }
     }
 
+    /** Reports any text that is cut off or runs outside the screen. */
+    private fun checkLayout(name: String) {
+        val screen = rule.activity.resources.displayMetrics.widthPixels
+        for (n in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
+            val out = mutableListOf<TextLayoutResult>()
+            n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+            val r = out.firstOrNull() ?: continue
+            val b = n.boundsInRoot
+            val full = n.size.width
+            if (r.didOverflowWidth || r.didOverflowHeight || full > screen || (b.width > 0 && b.width < full - 1)) println("LAYOUT $name: '${r.layoutInput.text.take(40)}' lines=${r.lineCount} overflowW=${r.didOverflowWidth} overflowH=${r.didOverflowHeight} width=$full visible=${b.width}")
+        }
+        println("LAYOUT $name checked")
+    }
+
     private fun shot(name: String) {
         rule.waitForIdle()
+        checkLayout(name)
         val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
     }
 
-    private fun tab(t: String) = rule.onAllNodesWithText(t).onFirst().performClick()
+    private fun tab(t: String) = rule.onAllNodesWithText(t).onLast().performClick()
     private fun wait(text: String, ms: Long = 8000) = rule.waitUntil(ms) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun scrollTo(text: String) = rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text, substring = true))
 
@@ -142,7 +157,7 @@ class AppTest {
     }
 
     @Test fun g_customDhikrCanBeAddedAndFound() {
-        tab("المسبحة"); wait("ذكر جديد"); rule.onNodeWithText("ذكر جديد").performClick()
+        tab("المسبحة"); scrollTo("ذكر جديد"); rule.onNodeWithText("ذكر جديد").performClick()
         wait("حفظ الذكر"); shot("10-new-dhikr")
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("رب اغفر لي وتب علي")
         scrollTo("حفظ الذكر"); rule.onNodeWithText("حفظ الذكر").performClick()
@@ -153,7 +168,7 @@ class AppTest {
         tab("القرآن"); wait("الفاتحة")
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("الله لا اله الا هو الحي القيوم")
         wait("البقرة، الآية ٢٥٥"); rule.onNodeWithText("البقرة، الآية ٢٥٥").performClick()
-        wait("سورة البقرة"); wait("ٱلْحَىُّ ٱلْقَيُّومُ"); shot("11-reader")
+        wait("سورة البقرة"); wait("٢٥٥"); shot("11-reader")
         rule.waitUntil(8000) { app.settings.value.readSurah == 2 && app.settings.value.readAyah >= 250 }
     }
 

@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,7 +49,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,11 +204,10 @@ fun AlertsScreen(back: () -> Unit) {
 fun RemindersScreen(back: () -> Unit) {
     val context = LocalContext.current
     val app = context.wird
-    val scope = rememberCoroutineScope()
     val list by remember { app.dao.reminders() }.collectAsState(emptyList())
     var blocked by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> blocked = !ok }
-    fun store(r: Reminder) = scope.launch { val id = app.dao.save(r); Reminders.schedule(context, if (r.id == 0L) r.copy(id = id) else r) }
+    fun store(r: Reminder) = app.scope.launch { val id = app.dao.save(r); Reminders.schedule(context, if (r.id == 0L) r.copy(id = id) else r) }
     fun pick(r: Reminder) = TimePickerDialog(context, { _, h, m -> store(r.copy(hour = h, minute = m)) }, r.hour, r.minute, false).show()
     Page("التذكيرات اليومية", back) {
         if (list.isEmpty()) item { Empty(Ico.Bell, "أضف وقتاً ليذكّرك التطبيق بوِردك كل يوم.") }
@@ -218,7 +217,7 @@ fun RemindersScreen(back: () -> Unit) {
                 var label by remember(r.id) { mutableStateOf(r.label) }
                 SwitchRow(timeText(r.hour, r.minute).local(), r.enabled) { on -> store(r.copy(enabled = on)) }
                 OutlinedTextField(label, { label = it.take(40); store(r.copy(label = label)) }, Modifier.fillMaxWidth(), label = { Text("نص التذكير") }, singleLine = true, shape = MaterialTheme.shapes.medium)
-                Row { FilledTonalButton({ pick(r) }) { Text("تغيير الوقت") }; IconButton({ scope.launch { Reminders.cancel(context, r); app.dao.delete(r) } }) { Icon(Ico.Delete, "حذف التذكير") } }
+                Row { FilledTonalButton({ pick(r) }) { Text("تغيير الوقت") }; IconButton({ app.scope.launch { Reminders.cancel(context, r); app.dao.delete(r) } }) { Icon(Ico.Delete, "حذف التذكير") } }
             }
         }
         item {
@@ -284,9 +283,9 @@ fun PrayerScreen(back: () -> Unit) {
 fun VoiceScreen(back: () -> Unit) {
     val app = LocalContext.current.wird
     val set = LocalSettings.current
-    val scope = rememberCoroutineScope()
     val all by remember { app.dao.dhikrs() }.collectAsState(emptyList())
     val recorder = remember { Recorder() }
+    DisposableEffect(Unit) { onDispose { recorder.stop() } }
     val level by recorder.level.collectAsState()
     var phase by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<CalibrationResult?>(null) }
@@ -297,7 +296,7 @@ fun VoiceScreen(back: () -> Unit) {
     val start = rememberMicGate({ phase = "denied" }) {
         val d = dhikr ?: return@rememberMicGate
         phase = "rec"; result = null
-        scope.launch {
+        app.scope.launch {
             val pcm = recorder.record(60)
             phase = "work"
             result = if (pcm == null) null else withContext(Dispatchers.Default) {

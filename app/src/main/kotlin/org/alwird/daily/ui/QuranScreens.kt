@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -110,21 +109,20 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
     val app = LocalContext.current.wird
     val context = LocalContext.current
     val set = LocalSettings.current
-    val scope = rememberCoroutineScope()
     val surah = app.content.surahs[number - 1]
     val list by produceState(emptyList<Ayah>(), number) { value = app.content.surah(number) }
+    if (list.isEmpty()) return Page("سورة ${surah.name}", back) {}
     val marks by remember { app.dao.bookmarks() }.collectAsState(emptyList())
     // Item 0 is the surah heading, so ayah n is item n.
     val state = rememberLazyListState(if (ayah > 1) ayah else 0)
     var chosen by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(list.isNotEmpty()) {
-        if (list.isNotEmpty()) snapshotFlow { state.firstVisibleItemIndex }.collectLatest { i -> delay(600); app.edit { it.copy(readSurah = number, readAyah = i.coerceIn(1, surah.ayahs)) } }
+    LaunchedEffect(Unit) {
+        snapshotFlow { state.firstVisibleItemIndex }.collectLatest { i -> delay(600); app.edit { it.copy(readSurah = number, readAyah = i.coerceIn(1, surah.ayahs)) } }
     }
     Page("سورة ${surah.name}", back, state, actions = {
         IconButton({ app.edit { it.copy(quranFont = (it.quranFont - 2).coerceAtLeast(18f)) } }) { Icon(Ico.Minus, "تصغير خط المصحف") }
         IconButton({ app.edit { it.copy(quranFont = (it.quranFont + 2).coerceAtMost(46f)) } }) { Icon(Ico.Plus, "تكبير خط المصحف") }
     }) {
-        if (list.isEmpty()) return@Page
         item(key = "head") {
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Muted("${surah.place}، آياتها ${surah.ayahs}".local())
@@ -138,7 +136,7 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
                 // U+06DD draws the ornate end-of-ayah sign around the number in the Quran font.
                 Text("${Content.displayText(a)} \u06DD${digits(a.number, set.copy(arabicDigits = true))}", Modifier.fillMaxWidth(), style = quranStyle(set.quranFont), color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Justify)
                 if (marked || chosen == a.number) Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ scope.launch { Bookmark(number, a.number, System.currentTimeMillis()).let { if (marked) app.dao.delete(it) else app.dao.save(it) } } }) {
+                    IconButton({ app.scope.launch { Bookmark(number, a.number, System.currentTimeMillis()).let { if (marked) app.dao.delete(it) else app.dao.save(it) } } }) {
                         Icon(if (marked) Ico.BookmarkOn else Ico.Bookmark, if (marked) "إزالة العلامة" else "وضع علامة", tint = MaterialTheme.colorScheme.tertiary)
                     }
                     if (chosen == a.number) {

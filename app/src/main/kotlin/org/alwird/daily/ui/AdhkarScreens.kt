@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,7 +96,6 @@ private fun LibraryCard(item: LibraryItem, from: String?, done: Int = 0, day: St
     val app = LocalContext.current.wird
     val context = LocalContext.current
     val set = LocalSettings.current
-    val scope = rememberCoroutineScope()
     var source by rememberSaveable(item.id) { mutableStateOf(false) }
     var added by rememberSaveable(item.id) { mutableStateOf(false) }
     val full = done >= item.count
@@ -105,7 +103,7 @@ private fun LibraryCard(item: LibraryItem, from: String?, done: Int = 0, day: St
         if (from != null) Muted(from)
         Text(item.text, style = dhikrStyle(21))
         if (day != null) Button(
-            { scope.launch { app.dao.save(LibraryCount(day, item.id, done + 1)); if (done + 1 >= item.count) { if (set.alertGoal && item.count > 1) app.alerts.notify(set) } else if (set.tapFeedback) app.alerts.tick() } },
+            { app.scope.launch { app.dao.save(LibraryCount(day, item.id, done + 1)); if (done + 1 >= item.count) { if (set.alertGoal && item.count > 1) app.alerts.notify(set) } else if (set.tapFeedback) app.alerts.tick() } },
             Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = !full,
         ) {
             if (full) { Icon(Ico.Check, null, Modifier.size(20.dp)); Text("تم", Modifier.padding(start = 8.dp)) }
@@ -114,7 +112,7 @@ private fun LibraryCard(item: LibraryItem, from: String?, done: Int = 0, day: St
         if (item.reference.isNotBlank() && source) Muted(item.reference)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (item.reference.isNotBlank()) TextButton({ source = !source }) { Text(if (source) "إخفاء المصدر" else "المصدر") }
-            if (item.text.length <= 260) FilledTonalButton({ scope.launch { app.dao.save(Dhikr(text = item.text, goal = item.count, position = 999)); added = true } }, enabled = !added) { Text(if (added) "أُضيف للمسبحة" else "إلى المسبحة", style = MaterialTheme.typography.labelMedium) }
+            if (item.text.length <= 260) FilledTonalButton({ app.scope.launch { app.dao.save(Dhikr(text = item.text, goal = item.count, position = 999)); added = true } }, enabled = !added) { Text(if (added) "أُضيف للمسبحة" else "إلى المسبحة", style = MaterialTheme.typography.labelMedium) }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                 IconButton({ copyText(context, item.text) }) { Icon(Ico.Copy, "نسخ", Modifier.size(20.dp)) }
                 IconButton({ shareText(context, "${item.text}\n\n${item.reference}") }) { Icon(Ico.Share, "مشاركة", Modifier.size(20.dp)) }
