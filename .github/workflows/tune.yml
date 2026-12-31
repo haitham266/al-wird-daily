@@ -21,4 +21,5 @@ jobs:
           for l in open('eval-data/manifest.tsv'):
               f=l.split('\t')[1]; w=np.fromfile('eval-data/'+f,np.float32); s=r.create_stream(); s.accept_waveform(16000,w); r.decode_stream(s); o.write(f+'\t'+s.result.text+'\n')
           E
+      - run: lscpu | grep -oE 'Model name.*|avx512_vnni|avx_vnni' | sed 's/^/   TUNE cpu /'
       - run: TUNE=1 ./gradlew :engine:test --tests '*TuningTest*' --console=plain

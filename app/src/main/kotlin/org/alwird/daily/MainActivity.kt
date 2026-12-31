@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.EnterTransition
@@ -41,11 +42,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -113,6 +116,12 @@ fun App(target: String?, opened: () -> Unit) {
     LaunchedEffect(target) { if (target != null) { nav.navigate(target) { launchSingleTop = true }; opened() } }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val full = route == "counter"
+    // The home header is dark green in both themes, so its status bar icons are always light.
+    val activity = LocalActivity.current
+    val lightPage = MaterialTheme.colorScheme.background.luminance() > .5f
+    LaunchedEffect(route, lightPage) {
+        activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars = lightPage && route != "home" }
+    }
     fun open(tab: String) = nav.navigate(tab) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true
     }

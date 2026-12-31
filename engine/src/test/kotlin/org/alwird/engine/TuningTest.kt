@@ -29,10 +29,7 @@ class TuningTest {
             return sb.toString().replace(ArabicText.WORD_SEPARATOR, ' ').trim()
         }
         val reference = File(data, "sherpa.txt").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t') }
-        val windows = listOf(
-            DhikrListener.Window(320, 64, 96, 0.5f, 1), DhikrListener.Window(320, 64, 96, 0.5f, 2), DhikrListener.Window(320, 64, 160, 0.5f, 3),
-            DhikrListener.Window(320, 48, 112, 0.5f, 3), DhikrListener.Window(480, 64, 96, 0.5f, 2),
-        )
+        val windows = listOf(DhikrListener.Window(320, 64, 96, 0.5f, 2), DhikrListener.Window(320, 64, 160, 0.5f, 3), DhikrListener.Window(320, 64, 112, 0.5f, 2))
         val whole = cases.parallelStream().map { c ->
             ArabicText.similarity(text(model.run(Fbank().accept(pcm(c.file)), 0f).toList()), reference[c.file] ?: "")
         }.toList()
@@ -48,8 +45,8 @@ class TuningTest {
             println("TUNE window $w agreement with whole-file=$sim")
             class Result(val name: String, val score: Double, val detail: String)
             val grid = ArrayList<Pair<PhraseCounter.Tuning, Float>>()
-            for (wrong in listOf(6f, 9f, 13f)) for (blank in listOf(2.5f, 4f, 6f, 9f)) for (last in listOf(0.45f, 0.6f))
-                for (tol in listOf(0.14f, 0.17f, 0.2f, 0.24f, 0.28f, 0.33f)) grid += PhraseCounter.Tuning(wrong = wrong, wrongAtBlank = blank, wordTolerance = 0.65f, lastWordTolerance = last) to tol
+            for (wrong in listOf(6f, 8f)) for (blank in listOf(5f, 6f, 7f)) for (last in listOf(0.4f, 0.5f, 0.6f)) for (pause in listOf(0.03f, 0.06f, 0.1f))
+                for (tol in listOf(0.2f, 0.23f, 0.26f, 0.29f)) grid += PhraseCounter.Tuning(wrong = wrong, wrongAtBlank = blank, wordTolerance = 0.6f, lastWordTolerance = last, pause = pause) to tol
             val results = grid.parallelStream().map { (t, tol) ->
                 val err = java.util.TreeMap<String, Int>()
                 for (c in cases) {
@@ -57,12 +54,13 @@ class TuningTest {
                     var n = 0
                     for (r in rows[c.file]!!) n += counter.accept(r).count { it.phrase == 0 }
                     n += counter.finish().count { it.phrase == 0 }
+                    if (c.group == "neg-incomplete" && n > 0) err.merge("~" + c.target.replace(" ", "_"), n, Int::plus)
                     err.merge(c.group, abs(n - c.want), Int::plus)
                 }
-                val pos = err.filterKeys { !it.startsWith("neg") }.values.sum(); val neg = err.filterKeys { it.startsWith("neg") }.values.sum()
-                Result("wrong=${t.wrong} blank=${t.wrongAtBlank} last=${t.lastWordTolerance} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
+                val pos = err.filterKeys { !it.startsWith("neg") && !it.startsWith("~") }.values.sum(); val neg = err.filterKeys { it.startsWith("neg") }.values.sum()
+                Result("wrong=${t.wrong} blank=${t.wrongAtBlank} last=${t.lastWordTolerance} pause=${t.pause} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
             }.toList().sortedBy { it.score }
-            for (r in results.take(4)) println("TUNE   ${r.name}\nTUNE      ${r.detail}")
+            for (r in results.take(5)) println("TUNE   ${r.name}\nTUNE      ${r.detail}")
         }
         model.close()
     }
