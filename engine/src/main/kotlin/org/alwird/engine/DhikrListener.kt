@@ -120,14 +120,14 @@ class DhikrListener(private val model: AcousticModel, config: ListenerConfig) {
 /** Maps the user-facing 0..1 slider to the share of a phrase that may be misheard. */
 fun toleranceOf(sensitivity: Float): Float = 0.12f + 0.26f * sensitivity.coerceIn(0f, 1f)
 
-/** Known phrases that contain the target or are contained in it, longest first. */
+/** Known phrases that contain the target, longest first. */
 fun relatedPhrases(config: ListenerConfig): List<String> {
     val target = ArabicText.normalize(config.target).replace(" ", "")
     return config.otherPhrases
         .distinctBy { ArabicText.normalize(it).replace(" ", "") }
         .filter {
             val other = ArabicText.normalize(it).replace(" ", "")
-            other.length >= 4 && other.length <= 90 && other != target && (other.contains(target) || target.contains(other))
+            other.length >= 4 && other.length <= 90 && other != target && other.contains(target)
         }
         .sortedByDescending { it.length }
         .take(24)
