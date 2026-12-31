@@ -1,5 +1,9 @@
 name: release
-on: { push: { tags: ['v*'] } }
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'رقم الإصدار', default: '1.0.0', required: true }
+  push: { tags: ['v*'] }
 permissions: { contents: write }
 jobs:
   release:
@@ -13,10 +17,12 @@ jobs:
       - run: ./scripts/fetch-model.sh
       - run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --console=plain
       - name: Publish APK files
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          VERSION: '${{ inputs.version }}'
         run: |
-          v=${GITHUB_REF_NAME#v}; cd app/build/outputs/apk/release
+          v=${VERSION:-${GITHUB_REF_NAME#v}}; cd app/build/outputs/apk/release
           mv app-arm64-v8a-release.apk "al-wird-daily-$v.apk"
           mv app-armeabi-v7a-release.apk "al-wird-daily-$v-old-phones.apk"
           sha256sum al-wird-daily-*.apk
-          gh release create "$GITHUB_REF_NAME" al-wird-daily-*.apk --repo "$GITHUB_REPOSITORY" --title "الوِرد اليومي $v" --notes-file "$GITHUB_WORKSPACE/docs/release-notes.md"
+          gh release create "v$v" al-wird-daily-*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "الوِرد اليومي $v" --notes-file "$GITHUB_WORKSPACE/docs/release-notes.md"
