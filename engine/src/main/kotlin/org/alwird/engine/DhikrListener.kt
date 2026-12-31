@@ -29,7 +29,7 @@ class DhikrListener(
     tuning: PhraseCounter.Tuning = PhraseCounter.Tuning(),
 ) {
     /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
-    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 96, val loudness: Float = 0.5f, val blend: Int = 2) { val size get() = left + step + right }
+    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 112, val loudness: Float = 0.5f, val blend: Int = 2) { val size get() = left + step + right }
 
     private companion object {
         const val SPEECH_MARGIN = 1.0f
@@ -142,7 +142,7 @@ class DhikrListener(
 }
 
 /** Maps the user-facing 0..1 slider to the share of a phrase that may be misheard. */
-fun toleranceOf(sensitivity: Float): Float = 0.12f + 0.26f * sensitivity.coerceIn(0f, 1f)
+fun toleranceOf(sensitivity: Float): Float = 0.15f + 0.2f * sensitivity.coerceIn(0f, 1f)
 
 /** Known phrases that contain the target, longest first. */
 fun relatedPhrases(config: ListenerConfig): List<String> {

@@ -1,5 +1,5 @@
 name: tune
-on: { workflow_dispatch: {}, push: { paths: ['engine/src/test/kotlin/org/alwird/engine/TuningTest.kt'] } }
+on: { workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   tune:

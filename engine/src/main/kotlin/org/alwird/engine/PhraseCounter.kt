@@ -31,19 +31,19 @@ class PhraseCounter(
     /** Costs found by measuring on the evaluation set (tools/voice-eval). */
     data class Tuning(
         /** Log-probability gap that counts as a completely wrong letter while some other sound is heard. */
-        val wrong: Float = 9f,
+        val wrong: Float = 8f,
         /** The same while nothing is heard: a missing sound is stronger evidence than an unclear one. */
-        val wrongAtBlank: Float = 4f,
+        val wrongAtBlank: Float = 6f,
         /** Share of a single word that may be wrong, so half-said words never pass. */
-        val wordTolerance: Float = 0.62f,
+        val wordTolerance: Float = 0.6f,
         /** Cost per frame of a long silence between two words of a phrase. */
-        val pause: Float = 0.03f,
+        val pause: Float = 0.06f,
         /** The same inside a word, where speakers do not pause. */
         val innerPause: Float = 0.08f,
         /** How much more easily a longer known phrase is accepted than the target inside it. */
         val rivalEase: Float = 1f,
         /** Tighter limit for the last word, which is the one missing from a cut-off phrase. */
-        val lastWordTolerance: Float = 0.6f,
+        val lastWordTolerance: Float = 0.45f,
     )
 
     private class Node(val prev: Node?, val hit: Hit?, val depth: Int)
