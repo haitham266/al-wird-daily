@@ -203,6 +203,14 @@ class PhraseCounter(
         return confirm(false)
     }
 
+    /** Hits already believed but not yet certain, oldest last. They can still be withdrawn. */
+    fun tentative(): List<Hit> {
+        val out = ArrayList<Hit>()
+        var n: Node? = rootFrom
+        while (n != null && n.depth > committed) { n.hit?.let(out::add); n = n.prev }
+        return out
+    }
+
     /** Ends the stream and returns whatever was still waiting for confirmation. */
     fun finish(): List<Hit> = confirm(true)
 

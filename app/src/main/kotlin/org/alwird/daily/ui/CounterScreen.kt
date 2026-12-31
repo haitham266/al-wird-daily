@@ -214,7 +214,7 @@ private fun Ring(s: Session, tappable: Boolean, onTap: () -> Unit) {
     val set = LocalSettings.current
     val calm = LocalCalm.current
     val part by animateFloatAsState(s.fraction, if (calm) snap() else tween(350), label = "goal")
-    val done = s.current.done
+    val done = s.shown
     val filled = if (done == 0) 0 else (done - 1) % 33 + 1
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary

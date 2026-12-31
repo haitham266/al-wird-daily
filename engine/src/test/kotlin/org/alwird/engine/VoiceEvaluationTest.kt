@@ -38,6 +38,7 @@ class VoiceEvaluationTest {
                 val pcm = read(c.file)
                 val l = DhikrListener(model, ListenerConfig(c.target, phrases, level))
                 var n = 0
+                var seen = 0
                 var at = 0
                 val chunk = FloatArray(1600)
                 while (at < pcm.size) {
@@ -46,7 +47,9 @@ class VoiceEvaluationTest {
                     at += len
                     val hits = l.accept(chunk, len)
                     n += hits.size
-                    if (level == 0.5f && c.expected > 0) for (h in hits) delays += at / 16000.0 - h.endFrame * l.secondsPerFrame
+                    // When the number on the screen first rises, including not-yet-confirmed repetitions.
+                    val shown = n + l.tentative
+                    if (level == 0.5f && c.expected > 0 && shown > seen) { for (h in (hits + l.newest()).takeLast(shown - seen)) delays += at / 16000.0 - h.endFrame * l.secondsPerFrame; seen = shown }
                 }
                 n += l.finish().size
                 if (level == 0.5f && n != c.expected) println("MISS ${c.group} ${c.file.name} want=${c.expected} got=$n target=${c.target} heard=${l.heard.take(260)}")

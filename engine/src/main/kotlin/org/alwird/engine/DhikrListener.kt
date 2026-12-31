@@ -61,6 +61,11 @@ class DhikrListener(
     var hearingSpeech = false
         private set
 
+    /** Repetitions heard but still awaiting confirmation; show them at once, save only confirmed ones. */
+    val tentative: Int get() = counter.tentative().count { countsAsTarget[it.phrase] }
+
+    internal fun newest(): List<Hit> = counter.tentative().filter { countsAsTarget[it.phrase] }.reversed()
+
     /** Raw letters heard so far, for diagnostics and dictation. */
     val heard: String get() = greedy.toString().replace(ArabicText.WORD_SEPARATOR, ' ').trim()
 

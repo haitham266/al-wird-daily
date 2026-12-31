@@ -34,6 +34,8 @@ data class Session(
     val message: String? = null,
     val source: String? = null,
     val sessionCount: Int = 0,
+    /** Heard a moment ago and shown at once, but not saved until the engine is sure. */
+    val tentative: Int = 0,
     val canUndo: Boolean = false,
     /** Active time so far; [runningSince] is set while the clock runs. */
     val activeMs: Long = 0,
@@ -41,8 +43,9 @@ data class Session(
     val finished: Boolean = false,
 ) {
     val current get() = items[index]
-    val remaining get() = maxOf(0, current.target - current.done)
-    val fraction get() = if (current.target == 0) 0f else (current.done.toFloat() / current.target).coerceIn(0f, 1f)
+    val shown get() = current.done + tentative
+    val remaining get() = maxOf(0, current.target - shown)
+    val fraction get() = if (current.target == 0) 0f else (shown.toFloat() / current.target).coerceIn(0f, 1f)
     val wirdFraction get() = items.sumOf { minOf(it.done, it.target) }.toFloat() / items.sumOf { it.target }.coerceAtLeast(1)
     fun elapsed(now: Long = SystemClock.elapsedRealtime()) = activeMs + (runningSince?.let { now - it } ?: 0)
 }
@@ -99,7 +102,7 @@ class SessionController(private val app: WirdApp) {
     }
 
     /** Adds repetitions heard by the microphone ([voice]) or entered by hand. */
-    fun add(n: Int, voice: Boolean = false, expected: Long? = null) {
+    fun add(n: Int, voice: Boolean = false, expected: Long? = null, tentative: Int = 0) {
         app.scope.launch {
             lock.withLock {
                 rollDay()
@@ -112,7 +115,7 @@ class SessionController(private val app: WirdApp) {
                 if (n < 0 && before == 0) return@withLock
                 if (n > 0 && before >= s.items[index].target && !app.settings.value.continueAfterGoal) return@withLock
                 if (voice) usedVoice = true
-                apply(index, maxOf(n, -before))
+                apply(index, maxOf(n, -before), tentative.takeIf { voice })
                 undo.addLast(Change(index, day, maxOf(n, -before)))
                 if (undo.size > 100) undo.removeFirst()
                 if (s.runningSince == null && !voice) startClock()
@@ -122,7 +125,7 @@ class SessionController(private val app: WirdApp) {
         }
     }
 
-    private suspend fun apply(index: Int, delta: Int) {
+    private suspend fun apply(index: Int, delta: Int, tentative: Int? = null) {
         val s = state.value ?: return
         val item = s.items[index]
         val done = app.dao.add(day, s.wirdId, item.dhikr.id, item.dhikr.text, delta)
@@ -130,6 +133,7 @@ class SessionController(private val app: WirdApp) {
         state.value = s.copy(
             items = s.items.toMutableList().also { it[index] = item.copy(done = done) },
             sessionCount = maxOf(0, s.sessionCount + delta),
+            tentative = tentative ?: s.tentative,
         )
     }
 
@@ -156,13 +160,15 @@ class SessionController(private val app: WirdApp) {
                 s.wirdId != 0L && allDone -> if (set.alertWird) app.alerts.notify(set)
                 s.wirdId != 0L && s.autoAdvance && next != null -> {
                     if (set.alertNext || set.alertGoal) app.alerts.notify(set)
-                    state.value = state.value?.copy(index = next)
+                    state.value = state.value?.copy(index = next, tentative = 0)
                     remember()
                 }
                 else -> if (set.alertGoal) app.alerts.notify(set)
             }
         } else if (set.alertEvery > 0 && after / set.alertEvery > before / set.alertEvery) app.alerts.notify(set)
     }
+
+    fun setTentative(n: Int) { app.scope.launch { lock.withLock { state.update { if (it == null || it.tentative == n || it.mic != Mic.LISTENING) it else it.copy(tentative = n) } } } }
 
     fun undo() {
         app.scope.launch {
@@ -211,7 +217,7 @@ class SessionController(private val app: WirdApp) {
     fun resume() { if (state.value?.mic == Mic.PAUSED || state.value?.mic == Mic.INTERRUPTED) setMic(Mic.STARTING) }
 
     fun setMic(mic: Mic, message: String? = null, source: String? = null) {
-        state.update { s -> s?.copy(mic = mic, message = message, source = source ?: s.source.takeIf { mic != Mic.OFF }) }
+        state.update { s -> s?.copy(mic = mic, message = message, tentative = if (mic == Mic.LISTENING) s.tentative else 0, source = source ?: s.source.takeIf { mic != Mic.OFF }) }
         if (mic == Mic.LISTENING) startClock() else stopClock()
         if (mic != Mic.LISTENING) level.value = 0f
     }
@@ -227,7 +233,7 @@ class SessionController(private val app: WirdApp) {
         if (s.finished) return
         stopClock()
         val seconds = ((state.value?.activeMs ?: 0) / 1000).toInt()
-        state.update { it?.copy(finished = true, mic = Mic.OFF, message = null) }
+        state.update { it?.copy(finished = true, mic = Mic.OFF, message = null, tentative = 0) }
         level.value = 0f
         val counts = countedFor.filterValues { it > 0 }
         val voice = usedVoice; val began = startedAt; val total = counts.values.sum()

@@ -176,7 +176,9 @@ class ListeningService : LifecycleService() {
                         listener = DhikrListener(model, wanted.second)
                     }
                     val hits = listener!!.accept(samples, n)
-                    if (hits.isNotEmpty()) controller.add(hits.size, voice = true, expected = wanted.first)
+                    val soon = listener.tentative
+                    if (hits.isNotEmpty()) controller.add(hits.size, voice = true, expected = wanted.first, tentative = soon)
+                    else if (soon != now.tentative) controller.setTentative(soon)
                 }
                 // Paused or ended: count what was already said before the microphone closed.
                 config?.let { (id, _) -> listener?.finish()?.size?.let { if (it > 0) controller.add(it, voice = true, expected = id) } }
