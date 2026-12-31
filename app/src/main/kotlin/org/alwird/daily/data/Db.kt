@@ -139,6 +139,8 @@ interface WirdDao {
 @Database(
     entities = [Dhikr::class, Wird::class, WirdItem::class, DayCount::class, SessionLog::class, LibraryCount::class, Reminder::class, Bookmark::class],
     version = 1,
+    // Debug and release builds would write the same schema file at the same time.
+    exportSchema = false,
 )
 abstract class WirdDb : RoomDatabase() {
     abstract fun dao(): WirdDao

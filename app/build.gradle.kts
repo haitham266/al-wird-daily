@@ -69,8 +69,6 @@ android {
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
-ksp { arg("room.schemaLocation", "$projectDir/schemas") }
-
 val checkModel by tasks.registering {
     val model = file("src/main/assets/asr/model.int8.onnx")
     doLast { check(model.exists()) { "Speech model missing. Run scripts/fetch-model.sh first." } }
