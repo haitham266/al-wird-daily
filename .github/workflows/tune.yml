@@ -1,5 +1,5 @@
 name: tune
-on: { workflow_dispatch: {}, push: { branches: [fast-speech] } }
+on: { workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   tune:

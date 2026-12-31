@@ -28,11 +28,8 @@ class DhikrListener(
     private val onRow: ((FloatArray) -> Unit)? = null,
     tuning: PhraseCounter.Tuning = PhraseCounter.Tuning(),
 ) {
-    /**
-     * Analysis window in frames; every part must be a multiple of the model's subsampling.
-     * [hop] is 8 ms where the model expects 10, which shows it fast dhikr at a calmer pace.
-     */
-    data class Window(val left: Int = 320, val step: Int = 48, val right: Int = 96, val loudness: Float = 0.5f, val blend: Int = 2, val hop: Int = 128) { val size get() = left + step + right }
+    /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
+    data class Window(val left: Int = 320, val step: Int = 48, val right: Int = 96, val loudness: Float = 0.5f, val blend: Int = 2) { val size get() = left + step + right }
 
     private companion object {
         const val SPEECH_MARGIN = 1.0f
@@ -46,7 +43,7 @@ class DhikrListener(
     private val RIGHT = window.right
     private val WINDOW = window.size
 
-    private val fbank = Fbank(window.hop)
+    private val fbank = Fbank()
     private val frames = ArrayList<FloatArray>()
     private val energies = ArrayList<Float>()
     private var noise = Float.NaN
@@ -58,7 +55,7 @@ class DhikrListener(
     private var lastToken = 0
 
     /** Length of one output frame in seconds of real time. */
-    val secondsPerFrame = model.subsampling * window.hop / Fbank.SAMPLE_RATE.toDouble()
+    val secondsPerFrame = model.subsampling * Fbank.HOP / Fbank.SAMPLE_RATE.toDouble()
 
     /** True while the current window holds something louder than the room. */
     var hearingSpeech = false
@@ -148,7 +145,7 @@ class DhikrListener(
 }
 
 /** Maps the user-facing 0..1 slider to the share of a phrase that may be misheard. */
-fun toleranceOf(sensitivity: Float): Float = 0.2f + 0.2f * sensitivity.coerceIn(0f, 1f)
+fun toleranceOf(sensitivity: Float): Float = 0.13f + 0.24f * sensitivity.coerceIn(0f, 1f)
 
 /** Known phrases that contain the target, longest first. */
 fun relatedPhrases(config: ListenerConfig): List<String> {

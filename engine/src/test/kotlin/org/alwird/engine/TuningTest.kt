@@ -28,9 +28,7 @@ class TuningTest {
             for (r in rows) { var b = 0; for (k in r.indices) if (r[k] > r[b]) b = k; if (b != 0 && b != last) sb.append(model.alphabet[b]); last = b }
             return sb.toString().replace(ArabicText.WORD_SEPARATOR, ' ').trim()
         }
-        val windows = listOf(
-            DhikrListener.Window(), DhikrListener.Window(hop = 160), DhikrListener.Window(hop = 112), DhikrListener.Window(step = 64, right = 112), DhikrListener.Window(step = 64, right = 128, hop = 112),
-        )
+        val windows = listOf(DhikrListener.Window(), DhikrListener.Window(step = 64, right = 112))
         for (w in windows) {
             val rows = HashMap<String, List<FloatArray>>()
             cases.parallelStream().map { c ->

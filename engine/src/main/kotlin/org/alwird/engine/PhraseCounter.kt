@@ -41,9 +41,9 @@ class PhraseCounter(
         /** The same inside a word, where speakers do not pause. */
         val innerPause: Float = 0.08f,
         /** A longer known phrase must be at least this clear, however forgiving the user's setting is. */
-        val rivalTolerance: Float = 0.25f,
+        val rivalTolerance: Float = 0.2f,
         /** Cost of hearing a neighbouring sound (غ for ق or خ, س for ص) instead of the letter itself. */
-        val neighbour: Float = 0.3f,
+        val neighbour: Float = 0.4f,
         /** Weight of the closing ه of "الله", which fast speech swallows. */
         val closingHa: Float = 0.35f,
         /** Tighter limit for the last word, which is the one missing from a cut-off phrase. */

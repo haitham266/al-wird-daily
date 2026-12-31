@@ -12,10 +12,7 @@ import kotlin.math.sin
  * Streaming Kaldi-compatible log-mel filterbank: 16 kHz, 25 ms window, 10 ms hop, 80 bins.
  * Matches the features the acoustic model was trained on.
  */
-class Fbank(
-    /** Samples between frames. Fewer than [HOP] shows fast speech to the model at a calmer pace, at the same pitch. */
-    private val hop: Int = HOP,
-) {
+class Fbank {
     companion object {
         const val SAMPLE_RATE = 16000
         const val BINS = 80
@@ -78,7 +75,7 @@ class Fbank(
         var start = 0
         while (start + WINDOW <= pendingSize) {
             frames += frame(start)
-            start += hop
+            start += HOP
         }
         System.arraycopy(pending, start, pending, 0, pendingSize - start)
         pendingSize -= start
