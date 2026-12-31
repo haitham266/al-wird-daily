@@ -29,7 +29,7 @@ class DhikrListener(
     tuning: PhraseCounter.Tuning = PhraseCounter.Tuning(),
 ) {
     /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
-    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 112, val loudness: Float = 0.5f, val blend: Int = 2) { val size get() = left + step + right }
+    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 112, val loudness: Float = 0.5f, val blend: Int = 2, val hop: Int = Fbank.HOP, val maxCut: Float = 0f) { val size get() = left + step + right }
 
     private companion object {
         const val SPEECH_MARGIN = 1.0f
@@ -43,7 +43,7 @@ class DhikrListener(
     private val RIGHT = window.right
     private val WINDOW = window.size
 
-    private val fbank = Fbank()
+    private val fbank = Fbank(window.hop)
     private val frames = ArrayList<FloatArray>()
     private val energies = ArrayList<Float>()
     private var noise = Float.NaN
@@ -137,7 +137,7 @@ class DhikrListener(
         hearingSpeech = quietFor < HANGOVER + LEFT / 2
         val peak = energies.subList(0, WINDOW).sorted()[WINDOW * 9 / 10]
         // Only quiet speech is lifted; normal levels are left as recorded.
-        return (window.loudness - peak).coerceIn(0f, 7f)
+        return (window.loudness - peak).coerceIn(window.maxCut, 7f)
     }
 }
 
