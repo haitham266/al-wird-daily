@@ -61,6 +61,10 @@ data class Settings(
     val lastDhikr: Long = 0,
     val lastWird: Long = 0,
     val activeWird: Long = 1,
+    val reciter: String = "husary",
+    /** How many times each ayah is played. */
+    val ayahRepeat: Int = 1,
+    val nextSurah: Boolean = true,
     val welcomed: Boolean = false,
 )
 
@@ -76,6 +80,7 @@ class SettingsStore(private val context: Context) {
         val hijri = intPreferencesKey("hijri"); val order = stringPreferencesKey("order"); val hidden = stringPreferencesKey("hidden")
         val surah = intPreferencesKey("surah"); val ayah = intPreferencesKey("ayah"); val qFont = floatPreferencesKey("qFont")
         val lastDhikr = longPreferencesKey("lastDhikr"); val lastWird = longPreferencesKey("lastWird")
+        val reciter = stringPreferencesKey("reciter"); val repeat = intPreferencesKey("ayahRepeat"); val next = booleanPreferencesKey("nextSurah")
         val active = longPreferencesKey("activeWird"); val welcomed = booleanPreferencesKey("welcomed")
     }
 
@@ -103,6 +108,7 @@ class SettingsStore(private val context: Context) {
             hiddenCards = p[K.hidden]?.split(',')?.mapNotNull { n -> HomeCard.entries.firstOrNull { it.name == n } }?.toSet() ?: emptySet(),
             readSurah = p[K.surah] ?: 0, readAyah = p[K.ayah] ?: 1, quranFont = p[K.qFont] ?: d.quranFont,
             lastDhikr = p[K.lastDhikr] ?: 0, lastWird = p[K.lastWird] ?: 0, activeWird = p[K.active] ?: 1, welcomed = p[K.welcomed] ?: false,
+            reciter = p[K.reciter] ?: d.reciter, ayahRepeat = p[K.repeat] ?: 1, nextSurah = p[K.next] ?: true,
         )
     }
 
@@ -116,5 +122,6 @@ class SettingsStore(private val context: Context) {
         p[K.order] = s.cardOrder.joinToString(",") { it.name }; p[K.hidden] = s.hiddenCards.joinToString(",") { it.name }
         p[K.surah] = s.readSurah; p[K.ayah] = s.readAyah; p[K.qFont] = s.quranFont
         p[K.lastDhikr] = s.lastDhikr; p[K.lastWird] = s.lastWird; p[K.active] = s.activeWird; p[K.welcomed] = s.welcomed
+        p[K.reciter] = s.reciter; p[K.repeat] = s.ayahRepeat; p[K.next] = s.nextSurah
     }
 }

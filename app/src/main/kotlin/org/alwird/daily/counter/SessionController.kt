@@ -204,6 +204,8 @@ class SessionController(private val app: WirdApp) {
     fun startListening() {
         val s = state.value ?: return
         if (s.finished) return
+        // Recitation from the speaker would reach the microphone.
+        app.recitation.pause()
         setMic(Mic.STARTING)
         try {
             ContextCompat.startForegroundService(app, Intent(app, ListeningService::class.java))
@@ -214,7 +216,7 @@ class SessionController(private val app: WirdApp) {
 
     fun pause() { stopClock(); if (state.value?.mic.let { it != Mic.OFF && it != Mic.FAILED }) setMic(Mic.PAUSED) }
 
-    fun resume() { if (state.value?.mic == Mic.PAUSED || state.value?.mic == Mic.INTERRUPTED) setMic(Mic.STARTING) }
+    fun resume() { app.recitation.pause(); if (state.value?.mic == Mic.PAUSED || state.value?.mic == Mic.INTERRUPTED) setMic(Mic.STARTING) }
 
     fun setMic(mic: Mic, message: String? = null, source: String? = null) {
         state.update { s -> s?.copy(mic = mic, message = message, tentative = if (mic == Mic.LISTENING) s.tentative else 0, source = source ?: s.source.takeIf { mic != Mic.OFF }) }

@@ -173,10 +173,41 @@ class AppTest {
         rule.waitUntil(8000) { app.settings.value.readSurah == 2 && app.settings.value.readAyah >= 250 }
     }
 
+    /** Uses the real servers: every reciter must really play. */
+    @Test fun j_everyReciterPlays() {
+        val failed = ArrayList<String>()
+        for (r in org.alwird.daily.recitation.Reciters.all) {
+            rule.runOnUiThread { app.recitation.play(1, 1, r) }
+            try {
+                rule.waitUntil(40000) { app.recitation.now.value?.let { it.playing && !it.loading && (it.ayah >= 2 || !it.reciter.byAyah) } == true }
+                Thread.sleep(1500)
+                if (app.recitation.now.value?.error != null) failed += r.id
+            } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { failed += "${r.id}: ${app.recitation.now.value}" }
+            println("RECITER ${r.id}: ${app.recitation.now.value}")
+        }
+        shot("15-mini-player")
+        rule.runOnUiThread { app.recitation.pause() }
+        rule.waitUntil(5000) { app.recitation.now.value?.playing == false }
+        rule.runOnUiThread { app.recitation.stop() }
+        assertTrue(failed.toString(), failed.isEmpty())
+    }
+
+    @Test fun k_downloadThenPlayFromTheFile() {
+        val r = org.alwird.daily.recitation.Reciters.of("husary")
+        app.downloads.start(r, 112)
+        rule.waitUntil(60000) { app.downloads.has(r, 112) }
+        assertTrue(app.downloads.bytes() > 20000)
+        rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, "recitation/112").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        wait("محفوظة، تعمل بلا إنترنت"); shot("16-recitation")
+        rule.onNodeWithText("استماع").performClick()
+        rule.waitUntil(30000) { app.recitation.now.value?.ayah == 2 }
+        rule.runOnUiThread { app.recitation.stop() }
+    }
+
     @Test fun i_everyScreenFitsLargeTextAndNight() {
         runBlocking { app.store.update { it.copy(fontScale = 1.5f, theme = ThemeMode.DARK) } }
         wait("الصلاة القادمة"); shot("12-home-large-night")
-        for (r in listOf("group/morning", "stats", "voice", "alerts", "reminders", "prayer", "display", "cards", "sources", "wird/1", "dhikr/1", "surah/112/1")) {
+        for (r in listOf("group/morning", "stats", "voice", "alerts", "reminders", "prayer", "display", "cards", "sources", "wird/1", "dhikr/1", "surah/112/1", "recitation/2")) {
             rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, r).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
             rule.waitForIdle(); Thread.sleep(700); shot("13-" + r.replace('/', '-'))
         }

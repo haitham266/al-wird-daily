@@ -14,6 +14,8 @@ import org.alwird.daily.counter.Reminders
 import org.alwird.daily.counter.SessionController
 import org.alwird.daily.counter.SpeechModel
 import org.alwird.daily.data.Content
+import org.alwird.daily.recitation.Downloads
+import org.alwird.daily.recitation.Recitation
 import org.alwird.daily.data.Settings
 import org.alwird.daily.data.SettingsStore
 import org.alwird.daily.data.WirdDb
@@ -27,6 +29,8 @@ class WirdApp : Application() {
     val content by lazy { Content(this) }
     val alerts by lazy { Alerts(this) }
     val model by lazy { SpeechModel(this) }
+    val recitation by lazy { Recitation(this) }
+    val downloads by lazy { Downloads(this) }
     val session by lazy { SessionController(this) }
 
     override fun onCreate() {

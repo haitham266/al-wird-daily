@@ -4,6 +4,9 @@ import org.alwird.daily.counter.Reminders
 import org.alwird.daily.data.Content
 import org.alwird.daily.data.Prayer
 import org.alwird.daily.data.Settings
+import org.alwird.daily.recitation.Recitation
+import org.alwird.daily.recitation.Reciters
+import org.alwird.daily.recitation.Track
 import org.alwird.daily.ui.digits
 import org.alwird.daily.ui.duration
 import org.alwird.daily.ui.streak
@@ -61,6 +64,17 @@ class LogicTest {
         assertEquals("٦٥٠", digits(650, Settings()))
         assertEquals("650", digits(650, Settings(arabicDigits = false)))
         assertEquals("01:05", duration(65_000)); assertEquals("1:00:01", duration(3_601_000))
+    }
+
+    @Test fun recitationQueue() {
+        val husary = Reciters.of("husary"); val dukhain = Reciters.of("dukhain")
+        val q = Recitation.queue(husary, 112, 4, 1, 2)
+        assertEquals(listOf(0, 1, 1, 2, 2, 3, 3, 4, 4), q.map { it.ayah })
+        assertTrue(q[0].url.endsWith("/001001.mp3")); assertTrue(q[1].url.endsWith("/112001.mp3"))
+        assertEquals(1, Recitation.queue(husary, 9, 129, 1, 1).first().ayah) // no basmala before at-Tawbah
+        assertEquals(255, Recitation.queue(husary, 2, 286, 255, 1).first().ayah)
+        assertTrue(Recitation.queue(dukhain, 18, 110, 5, 3).single().url.endsWith("/018.mp3"))
+        assertEquals(q[1], Track.parse(q[1].id))
     }
 
     @Test fun thirtyJuz() = assertEquals(30, Content.juz.size)

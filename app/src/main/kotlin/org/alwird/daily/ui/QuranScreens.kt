@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +44,7 @@ import org.alwird.daily.data.Ayah
 import org.alwird.daily.data.Bookmark
 import org.alwird.daily.data.Content
 import org.alwird.daily.data.SearchHit
+import org.alwird.daily.recitation.Reciters
 import org.alwird.daily.wird
 
 private fun quranStyle(size: Float) = TextStyle(fontFamily = AmiriQuran, fontSize = size.sp, lineHeight = (size * 2.15f).sp)
@@ -72,6 +74,7 @@ fun QuranScreen(go: (String) -> Unit) {
         if (set.readSurah > 0) item {
             NavRow(Ico.Book, "متابعة القراءة", "سورة ${surahs[set.readSurah - 1].name}، الآية ${set.readAyah}".local()) { go("surah/${set.readSurah}/${set.readAyah}") }
         }
+        item { NavRow(Ico.Sound, "التلاوة الصوتية", "القارئ: ${Reciters.of(set.reciter).name}") { go("recitation/${set.readSurah.coerceAtLeast(1)}") } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("السور", "الأجزاء", "العلامات").forEachIndexed { i, t -> FilterChip(tab == i, { tab = i }, { Text(t) }) } } }
         when (tab) {
             0 -> items(surahs, key = { it.number }) { s ->
@@ -115,23 +118,32 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
     val marks by remember { app.dao.bookmarks() }.collectAsState(emptyList())
     // Item 0 is the surah heading, so ayah n is item n.
     val state = rememberLazyListState(if (ayah > 1) ayah else 0)
+    val now by app.recitation.now.collectAsState()
+    val playing = now?.takeIf { it.surah == number }
+    // Follow the reciter, but not while the reader is scrolling by hand.
+    LaunchedEffect(playing?.ayah) {
+        val a = playing?.ayah ?: 0
+        if (a > 0 && !state.isScrollInProgress && state.layoutInfo.visibleItemsInfo.none { it.index == a && it.offset >= 0 && it.offset + it.size <= state.layoutInfo.viewportEndOffset }) state.animateScrollToItem(a)
+    }
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         snapshotFlow { state.firstVisibleItemIndex }.collectLatest { i -> delay(600); app.edit { it.copy(readSurah = number, readAyah = i.coerceIn(1, surah.ayahs)) } }
     }
     Page("سورة ${surah.name}", back, state, actions = {
+        IconButton({ if (playing != null) app.recitation.toggle() else app.recitation.play(number) }) { Icon(if (playing?.playing == true) Ico.Pause else Ico.Sound, if (playing?.playing == true) "إيقاف التلاوة" else "استماع إلى السورة", tint = MaterialTheme.colorScheme.primary) }
         IconButton({ app.edit { it.copy(quranFont = (it.quranFont - 2).coerceAtLeast(18f)) } }) { Icon(Ico.Minus, "تصغير خط المصحف") }
         IconButton({ app.edit { it.copy(quranFont = (it.quranFont + 2).coerceAtMost(46f)) } }) { Icon(Ico.Plus, "تكبير خط المصحف") }
     }) {
         item(key = "head") {
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Muted("${surah.place}، آياتها ${surah.ayahs}".local())
+                TextButton({ go("recitation/$number") }) { Icon(Ico.Sound, null, Modifier.size(18.dp)); Text("القارئ: ${Reciters.of(set.reciter).name}", Modifier.padding(start = 6.dp)) }
                 if (number != 1 && number != 9) Text(Content.BASMALA, style = quranStyle(set.quranFont), color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
             }
         }
         items(list, key = { it.number }) { a ->
             val marked = marks.any { it.surah == number && it.ayah == a.number }
-            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(if (chosen == a.number) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.background)
+            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(if (playing?.ayah == a.number) MaterialTheme.colorScheme.primaryContainer else if (chosen == a.number) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.background)
                 .clickable(onClickLabel = "خيارات الآية") { chosen = if (chosen == a.number) 0 else a.number }.padding(horizontal = 8.dp, vertical = 2.dp)) {
                 // U+06DD draws the ornate end-of-ayah sign around the number in the Quran font.
                 Text("${Content.displayText(a)} \u06DD${digits(a.number, set.copy(arabicDigits = true))}", Modifier.fillMaxWidth(), style = quranStyle(set.quranFont), color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Justify)
@@ -140,6 +152,7 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
                         Icon(if (marked) Ico.BookmarkOn else Ico.Bookmark, if (marked) "إزالة العلامة" else "وضع علامة", tint = MaterialTheme.colorScheme.tertiary)
                     }
                     if (chosen == a.number) {
+                        if (Reciters.of(set.reciter).byAyah) IconButton({ app.recitation.play(number, a.number) }) { Icon(Ico.Play, "استماع من هذه الآية") }
                         val quote = "﴿${Content.displayText(a)}﴾ [${surah.name}: ${a.number}]"
                         IconButton({ copyText(context, quote) }) { Icon(Ico.Copy, "نسخ الآية") }
                         IconButton({ shareText(context, quote) }) { Icon(Ico.Share, "مشاركة الآية") }

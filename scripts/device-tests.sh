@@ -7,5 +7,5 @@ adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 adb shell am instrument -w org.alwird.daily.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
 mkdir -p screens
 adb pull /sdcard/Android/data/org.alwird.daily/files/shots screens || true
-adb logcat -d | grep -E 'System.out|AndroidRuntime|FATAL|ListeningService|ANR in' | tail -400
+adb logcat -d | grep -E 'System.out|ExoPlayerImplInternal|AndroidRuntime|FATAL|ListeningService|ANR in' | tail -400
 grep -q '^OK (' result.txt

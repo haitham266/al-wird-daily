@@ -1,0 +1,96 @@
+package org.alwird.daily.recitation
+
+import android.content.ComponentName
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.alwird.daily.WirdApp
+import org.alwird.daily.counter.Mic
+import java.util.concurrent.ExecutionException
+
+data class NowPlaying(val reciter: Reciter, val surah: Int, val ayah: Int, val playing: Boolean, val loading: Boolean, val error: String? = null)
+
+/** What the screens use to control the recitation. Main thread only. */
+class Recitation(private val app: WirdApp) {
+    private val state = MutableStateFlow<NowPlaying?>(null)
+    val now: StateFlow<NowPlaying?> = state
+    private var controller: MediaController? = null
+    private var error: String? = null
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = publish()
+        override fun onPlayerError(e: PlaybackException) {
+            error = if (e.errorCode in 2000..2999) "تعذر تشغيل التلاوة. تأكد من اتصالك بالإنترنت ثم أعد المحاولة." else "تعذر تشغيل هذا المقطع. جرّب قارئاً آخر."
+            publish()
+        }
+    }
+
+    private fun publish() {
+        val c = controller ?: return
+        val t = c.currentMediaItem?.mediaId?.let(Track::parse)
+        if (c.isPlaying) error = null
+        state.value = t?.let { NowPlaying(it.reciter, it.surah, it.ayah, c.playWhenReady && error == null, c.playbackState == Player.STATE_BUFFERING && error == null, error) }
+    }
+
+    private fun connected(use: (MediaController) -> Unit) {
+        controller?.takeIf { it.isConnected }?.let { use(it); return }
+        val future = MediaController.Builder(app, SessionToken(app, ComponentName(app, RecitationService::class.java))).buildAsync()
+        future.addListener({
+            try {
+                val c = future.get()
+                controller = c; c.addListener(listener); use(c)
+            } catch (e: ExecutionException) { state.value = null }
+        }, ContextCompat.getMainExecutor(app))
+    }
+
+    fun play(surah: Int, from: Int = 1, reciter: Reciter = Reciters.of(app.settings.value.reciter)) {
+        // The microphone would hear the reciter and count him.
+        if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause()
+        error = null
+        state.value = NowPlaying(reciter, surah, if (reciter.byAyah) from else 0, playing = true, loading = true)
+        val list = queue(reciter, surah, app.content.surahs[surah - 1].ayahs, from, app.settings.value.ayahRepeat)
+        connected { c -> c.setMediaItems(list.map { MediaItem.Builder().setMediaId(it.id).build() }); c.prepare(); c.play() }
+    }
+
+    fun toggle() {
+        val n = state.value ?: return
+        val c = controller
+        when {
+            c == null || !c.isConnected -> play(n.surah, n.ayah.coerceAtLeast(1), n.reciter)
+            error != null -> { error = null; c.prepare(); c.play() }
+            c.playWhenReady -> c.pause()
+            else -> { if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause(); c.play() }
+        }
+    }
+
+    fun pause() { controller?.takeIf { it.isConnected }?.pause() }
+
+    /** Moves by ayah, or by surah for a reciter with whole surahs only. */
+    fun step(by: Int) {
+        val n = state.value ?: return
+        val ayahs = app.content.surahs[n.surah - 1].ayahs
+        val next = n.ayah + by
+        when {
+            n.reciter.byAyah && next in 1..ayahs -> play(n.surah, next, n.reciter)
+            by > 0 && n.surah < 114 -> play(n.surah + 1, 1, n.reciter)
+            by < 0 && !n.reciter.byAyah && n.surah > 1 -> play(n.surah - 1, 1, n.reciter)
+            else -> play(n.surah, 1, n.reciter)
+        }
+    }
+
+    fun stop() {
+        controller?.let { it.stop(); it.clearMediaItems(); it.removeListener(listener); it.release() }
+        controller = null; error = null; state.value = null
+    }
+
+    companion object {
+        /** Each ayah is queued [repeat] times; the basmala only once. */
+        fun queue(r: Reciter, surah: Int, ayahs: Int, from: Int, repeat: Int): List<Track> =
+            Reciters.tracks(r, surah, ayahs, from).flatMap { t -> List(if (t.ayah > 0) repeat.coerceAtLeast(1) else 1) { t } }
+    }
+}

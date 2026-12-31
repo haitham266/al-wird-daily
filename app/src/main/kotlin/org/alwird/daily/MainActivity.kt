@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,9 +69,11 @@ import org.alwird.daily.ui.GroupScreen
 import org.alwird.daily.ui.HomeScreen
 import org.alwird.daily.ui.Ico
 import org.alwird.daily.ui.LocalCalm
+import org.alwird.daily.ui.MiniPlayer
 import org.alwird.daily.ui.MoreScreen
 import org.alwird.daily.ui.PrayerScreen
 import org.alwird.daily.ui.QuranScreen
+import org.alwird.daily.ui.RecitationScreen
 import org.alwird.daily.ui.RemindersScreen
 import org.alwird.daily.ui.SourcesScreen
 import org.alwird.daily.ui.StatsScreen
@@ -126,7 +129,7 @@ fun App(target: String?, opened: () -> Unit) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true
     }
     val current = when (route) {
-        "surah/{n}/{a}" -> "quran"; "group/{key}" -> "adhkar"; "dhikr/{id}", "wird/{id}" -> "tasbih"
+        "surah/{n}/{a}", "recitation/{n}" -> "quran"; "group/{key}" -> "adhkar"; "dhikr/{id}", "wird/{id}" -> "tasbih"
         "home", "quran", "tasbih", "adhkar", "more" -> route; "cards" -> "home"; else -> "more"
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -134,14 +137,15 @@ fun App(target: String?, opened: () -> Unit) {
             if (!full) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 for (t in tabs) NavigationRailItem(current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { TabLabel(t.title) })
             }
-            Box(Modifier.weight(1f)) { Screens(nav) }
+            Column(Modifier.weight(1f)) { Box(Modifier.weight(1f)) { Screens(nav) }; if (!full) MiniPlayer { nav.navigate(it) { launchSingleTop = true } } }
         } else Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0), bottomBar = {
-            if (!full) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            if (!full) Column { MiniPlayer { nav.navigate(it) { launchSingleTop = true } }
+              NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 for (t in tabs) NavigationBarItem(
                     current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { TabLabel(t.title) },
                     colors = NavigationBarItemDefaults.colors(indicatorColor = if (t.route == "tasbih") Color.Transparent else MaterialTheme.colorScheme.secondaryContainer),
                 )
-            }
+              } }
         }) { pad -> Box(Modifier.padding(pad).consumeWindowInsets(pad)) { Screens(nav) } }
     }
 }
@@ -176,6 +180,7 @@ private fun Screens(nav: NavHostController) {
         composable("home") { HomeScreen(go) }
         composable("quran") { QuranScreen(go) }
         composable("surah/{n}/{a}", listOf(navArgument("n") { type = NavType.IntType }, navArgument("a") { type = NavType.IntType })) { SurahScreen(it.arguments!!.getInt("n"), it.arguments!!.getInt("a"), go, back) }
+        composable("recitation/{n}", listOf(navArgument("n") { type = NavType.IntType })) { RecitationScreen(it.arguments!!.getInt("n"), back) }
         composable("tasbih") { TasbihScreen(go) }
         composable("counter") { CounterScreen(back) }
         composable("dhikr/{id}", id) { DhikrEditScreen(it.arguments!!.getLong("id"), back) }

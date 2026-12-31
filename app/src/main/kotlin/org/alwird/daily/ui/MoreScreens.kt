@@ -98,7 +98,7 @@ fun MoreScreen(go: (String) -> Unit) = Page("المزيد") {
     item { NavRow(Ico.Palette, "المظهر والخط", "الوضع الليلي وحجم الخط والحركة") { go("display") } }
     item { NavRow(Ico.Home, "ترتيب الرئيسية", "أظهر ما تحتاجه فقط") { go("cards") } }
     item { SectionTitle("عن التطبيق") }
-    item { NavRow(Ico.Info, "الخصوصية والمصادر", "لا إنترنت ولا إعلانات ولا حسابات") { go("sources") } }
+    item { NavRow(Ico.Info, "الخصوصية والمصادر", "لا إعلانات ولا حسابات ولا جمع بيانات") { go("sources") } }
     item { Dedication() }
 }
 
@@ -142,7 +142,7 @@ private fun openWhatsApp(context: Context) {
 fun SourcesScreen(back: () -> Unit) = Page("الخصوصية والمصادر", back) {
     item { Panel {
         Text("خصوصيتك", style = MaterialTheme.typography.titleMedium)
-        Text("لا يملك التطبيق إذن الإنترنت أصلاً، فلا يمكن لصوتك أو بياناتك أن تغادر هاتفك. يُحلَّل الصوت لحظياً في الذاكرة ولا يُسجَّل ولا يُحفظ، ولا يعمل الميكروفون إلا في جلسة تبدؤها بنفسك ويظهر معها إشعار دائم.", style = MaterialTheme.typography.bodyMedium)
+        Text("لا يغادر صوتك ولا سجلك هاتفك. يُحلَّل الصوت لحظياً في الذاكرة ولا يُسجَّل ولا يُحفظ، ولا يعمل الميكروفون إلا في جلسة تبدؤها بنفسك ويظهر معها إشعار دائم.\n\nيُستخدم الإنترنت لشيء واحد: تشغيل تلاوة القرآن أو تنزيلها حين تطلبها. يتصل هاتفك حينها بموقع everyayah.com أو mp3quran.net مباشرة، فيرى الموقع عنوان اتصالك واسم السورة كأي موقع تزوره.", style = MaterialTheme.typography.bodyMedium)
         Text("مجاني بالكامل: بلا إعلانات ولا اشتراكات ولا مشتريات ولا حساب.", style = MaterialTheme.typography.bodyMedium)
     } }
     item { SectionTitle("المصادر والتراخيص") }
@@ -150,6 +150,7 @@ fun SourcesScreen(back: () -> Unit) = Page("الخصوصية والمصادر", 
         "نص القرآن الكريم" to "مشروع تنزيل (tanzil.net)، رخصة CC BY 3.0، منقول كما هو دون تغيير.",
         "الأذكار وتخريجها" to "كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني رحمه الله، من النسخة المفرّغة HisnElMuslim (رخصة MIT).",
         "نموذج التعرف الصوتي" to "quran-asr-tiny (رخصة MIT)، يعمل على الجهاز عبر ONNX Runtime (رخصة MIT).",
+        "التلاوات الصوتية" to "تُشغَّل من EveryAyah.com وMP3Quran.net مباشرة، والحقوق لأصحابها من القرّاء والناشرين.",
         "حساب المواقيت" to "مكتبة Adhan من Batoul Apps (رخصة MIT).",
         "الخطوط" to "أميري وأميري قرآن وIBM Plex Sans Arabic (رخصة SIL OFL 1.1).",
     )) item { Panel { Text(t, style = MaterialTheme.typography.titleMedium); Muted(d) } }
