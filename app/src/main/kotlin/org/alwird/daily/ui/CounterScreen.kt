@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -218,7 +219,8 @@ private fun Ring(s: Session, tappable: Boolean, onTap: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary
     BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.Center) {
-        val side = min(maxWidth - 32.dp, 330.dp)
+        // Leaves room for every control on one screen of an ordinary phone.
+        val side = min(min(maxWidth - 32.dp, 330.dp), (LocalConfiguration.current.screenHeightDp * .36f).dp.coerceAtLeast(200.dp))
         Box(
             Modifier.size(side).testTag("ring").clip(CircleShape)
                 .then(if (tappable) Modifier.clickable(remember { MutableInteractionSource() }, null, role = Role.Button, onClickLabel = "عدّ مرة") { onTap() } else Modifier)

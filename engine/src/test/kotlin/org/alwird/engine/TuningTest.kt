@@ -15,7 +15,7 @@ class TuningTest {
         assumeTrue(System.getenv("TUNE") == "1")
         val asr = File(System.getProperty("asr.dir")); val data = File(System.getProperty("eval.dir"))
         val model = OnnxCtcModel(File(asr, "model.int8.onnx").readBytes(), File(asr, "tokens.txt").readText())
-        val phrases = File(data, "phrases.txt").readLines().filter { it.isNotBlank() }
+        val phrases = File(data, "phrases.txt").readLines().filter { it.isNotBlank() } + KnownPhrases.all
         val cases = File(data, "manifest.tsv").readLines().filter { it.isNotBlank() }.map {
             val (g, f, t, n) = it.split('\t'); Case(g, f, t, n.toInt(), relatedPhrases(ListenerConfig(t, phrases)))
         }.filterIndexed { i, c -> c.group.startsWith("pace") || i % 4 == 0 }
@@ -28,9 +28,9 @@ class TuningTest {
             for (r in rows) { var b = 0; for (k in r.indices) if (r[k] > r[b]) b = k; if (b != 0 && b != last) sb.append(model.alphabet[b]); last = b }
             return sb.toString().replace(ArabicText.WORD_SEPARATOR, ' ').trim()
         }
-        val windows = ArrayList<DhikrListener.Window>()
-        for (hop in listOf(160, 128, 104, 84)) for (cut in listOf(0f, -7f)) if (cut < 0 || hop == 160) windows += DhikrListener.Window(320, 64, 112, 0.5f, 2, hop, cut)
-        windows += DhikrListener.Window(320, 48, 96, 0.5f, 2, 104, -7f)
+        val windows = listOf(
+            DhikrListener.Window(), DhikrListener.Window(hop = 160), DhikrListener.Window(hop = 112), DhikrListener.Window(step = 64, right = 112), DhikrListener.Window(step = 64, right = 128, hop = 112),
+        )
         for (w in windows) {
             val rows = HashMap<String, List<FloatArray>>()
             cases.parallelStream().map { c ->
@@ -42,8 +42,8 @@ class TuningTest {
             for (c in cases.filter { "pace-0.62" in it.group && it.target == "أستغفر الله" }.take(2)) println("TUNE   heard ${c.group}: ${text(rows[c.file]!!)}")
             class Result(val name: String, val score: Double, val detail: String)
             val grid = ArrayList<Pair<PhraseCounter.Tuning, Float>>()
-            for (near in listOf(0.3f, 1f)) for (ha in listOf(0.35f, 0.8f)) for (last in listOf(0.45f, 0.65f))
-                for (tol in listOf(0.2f, 0.25f, 0.3f, 0.35f, 0.4f)) grid += PhraseCounter.Tuning(neighbour = near, closingHa = ha, lastWordTolerance = last) to tol
+            for (near in listOf(0.2f, 0.4f, 1f)) for (ha in listOf(0.35f, 0.6f)) for (rival in listOf(0.2f, 0.3f))
+                for (tol in listOf(0.2f, 0.25f, 0.3f, 0.35f, 0.4f)) grid += PhraseCounter.Tuning(neighbour = near, closingHa = ha, rivalTolerance = rival) to tol
             val results = grid.parallelStream().map { (t, tol) ->
                 val err = java.util.TreeMap<String, Int>()
                 for (c in cases) {
@@ -54,7 +54,7 @@ class TuningTest {
                     err.merge(c.group, abs(n - c.want), Int::plus)
                 }
                 val pos = err.filterKeys { !it.startsWith("neg") && !it.startsWith("~") }.values.sum(); val neg = err.filterKeys { it.startsWith("neg") }.values.sum()
-                Result("near=${t.neighbour} ha=${t.closingHa} last=${t.lastWordTolerance} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
+                Result("near=${t.neighbour} ha=${t.closingHa} rival=${t.rivalTolerance} tol=$tol pos=$pos neg=$neg", pos + 1.5 * neg, err.toString())
             }.toList().sortedBy { it.score }
             for (r in results.take(4)) println("TUNE   ${r.name}\nTUNE      ${r.detail}")
         }

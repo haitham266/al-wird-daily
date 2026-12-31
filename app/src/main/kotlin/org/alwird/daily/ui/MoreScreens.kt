@@ -300,7 +300,7 @@ fun VoiceScreen(back: () -> Unit) {
             val pcm = recorder.record(60)
             phase = "work"
             result = if (pcm == null) null else withContext(Dispatchers.Default) {
-                Calibration.run(app.model.get(), pcm, ListenerConfig(d.text, all.map { it.text } + org.alwird.daily.counter.KnownPhrases.all, countLongerForms = set.countLongerForms), times)
+                Calibration.run(app.model.get(), pcm, ListenerConfig(d.text, all.map { it.text } + org.alwird.engine.KnownPhrases.all, countLongerForms = set.countLongerForms), times)
             }
             phase = if (pcm == null) "busy" else "done"
             result?.sensitivity?.let { v -> app.edit { it.copy(sensitivity = v) } }

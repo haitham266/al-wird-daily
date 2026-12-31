@@ -156,7 +156,7 @@ private fun TabLabel(title: String) {
 /** The misbaha is the heart of the app, so its tab is always filled. */
 @Composable
 private fun TabIcon(t: Tab, on: Boolean) =
-    if (t.route == "tasbih") Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary), Alignment.Center) {
+    if (t.route == "tasbih") Box(Modifier.size(width = 54.dp, height = 32.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary), Alignment.Center) {
         Icon(t.icon, null, Modifier.size(24.dp), tint = if (on) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary)
     } else Icon(t.icon, null, Modifier.size(24.dp))
 

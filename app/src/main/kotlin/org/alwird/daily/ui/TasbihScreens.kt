@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.alwird.daily.counter.KnownPhrases
+import org.alwird.engine.KnownPhrases
 import org.alwird.daily.counter.Recorder
 import org.alwird.daily.data.Dhikr
 import org.alwird.daily.data.Wird

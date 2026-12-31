@@ -45,5 +45,19 @@ class PhraseCounterTest {
     @Test fun combinedTasbihIsItsOwnPhrase() = assertEquals(0, count("الحمد لله", "سبحن الله والحمد لله ولا اله الا الله والله اكبر"))
     @Test fun oneMisheardLetterStillCounts() = assertEquals(2, count("سبحان الله", "سبهن الله سبحن له"))
     @Test fun ordinarySpeechIsIgnored() = assertEquals(0, count("سبحان الله", "كيف حالك اليوم ان شاء الله تكون بخير وعافيه من الله"))
+    @Test fun swallowedEndingsStillCount() = assertEquals(4, count("أستغفر الله", "استغفرو الله استغفروا الا استغفر والله ستغفرول"))
+
+    /** With the full list of longer phrases the app knows, a finished run must be confirmed promptly. */
+    @Test fun longPhrasesDoNotHoldUpTheCount() {
+        for (target in listOf("أستغفر الله", "سبحان الله", "الحمد لله", "لا إله إلا الله")) for (s in listOf(0f, .5f, 1f)) {
+            val counter = PhraseCounter(alphabet, listOf(target) + relatedPhrases(ListenerConfig(target, KnownPhrases.all, s)), toleranceOf(s))
+            var n = 0
+            fun row(id: Int) { n += counter.accept(FloatArray(alphabet.size) { if (it == id) -.1f else -7f }).count { it.phrase == 0 } }
+            repeat(5) { for (c in ArabicText.normalize(target)) { row(alphabet.indexOf(if (c == ' ') ArabicText.WORD_SEPARATOR else c)); row(0) }; row(alphabet.size - 1); row(0) }
+            repeat(30) { row(0) } // under one second
+            assertEquals(5, n)
+        }
+    }
+
     @Test fun pauseInsidePhraseIsAllowed() = assertEquals(1, count("لا إله إلا الله", "لا اله..الا الله"))
 }

@@ -28,8 +28,11 @@ class DhikrListener(
     private val onRow: ((FloatArray) -> Unit)? = null,
     tuning: PhraseCounter.Tuning = PhraseCounter.Tuning(),
 ) {
-    /** Analysis window in 10 ms frames; every part must be a multiple of the model's subsampling. */
-    data class Window(val left: Int = 320, val step: Int = 64, val right: Int = 112, val loudness: Float = 0.5f, val blend: Int = 2, val hop: Int = Fbank.HOP, val maxCut: Float = 0f) { val size get() = left + step + right }
+    /**
+     * Analysis window in frames; every part must be a multiple of the model's subsampling.
+     * [hop] is 8 ms where the model expects 10, which shows it fast dhikr at a calmer pace.
+     */
+    data class Window(val left: Int = 320, val step: Int = 48, val right: Int = 96, val loudness: Float = 0.5f, val blend: Int = 2, val hop: Int = 128) { val size get() = left + step + right }
 
     private companion object {
         const val SPEECH_MARGIN = 1.0f
@@ -53,6 +56,9 @@ class DhikrListener(
     private val countsAsTarget: BooleanArray
     private val greedy = StringBuilder()
     private var lastToken = 0
+
+    /** Length of one output frame in seconds of real time. */
+    val secondsPerFrame = model.subsampling * window.hop / Fbank.SAMPLE_RATE.toDouble()
 
     /** True while the current window holds something louder than the room. */
     var hearingSpeech = false
@@ -137,12 +143,12 @@ class DhikrListener(
         hearingSpeech = quietFor < HANGOVER + LEFT / 2
         val peak = energies.subList(0, WINDOW).sorted()[WINDOW * 9 / 10]
         // Only quiet speech is lifted; normal levels are left as recorded.
-        return (window.loudness - peak).coerceIn(window.maxCut, 7f)
+        return (window.loudness - peak).coerceIn(0f, 7f)
     }
 }
 
 /** Maps the user-facing 0..1 slider to the share of a phrase that may be misheard. */
-fun toleranceOf(sensitivity: Float): Float = 0.15f + 0.2f * sensitivity.coerceIn(0f, 1f)
+fun toleranceOf(sensitivity: Float): Float = 0.2f + 0.2f * sensitivity.coerceIn(0f, 1f)
 
 /** Known phrases that contain the target, longest first. */
 fun relatedPhrases(config: ListenerConfig): List<String> {

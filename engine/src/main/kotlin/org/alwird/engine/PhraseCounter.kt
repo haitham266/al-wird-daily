@@ -40,23 +40,24 @@ class PhraseCounter(
         val pause: Float = 0.06f,
         /** The same inside a word, where speakers do not pause. */
         val innerPause: Float = 0.08f,
-        /** How much more easily a longer known phrase is accepted than the target inside it. */
-        val rivalEase: Float = 1f,
+        /** A longer known phrase must be at least this clear, however forgiving the user's setting is. */
+        val rivalTolerance: Float = 0.25f,
         /** Cost of hearing a neighbouring sound (غ for ق or خ, س for ص) instead of the letter itself. */
         val neighbour: Float = 0.3f,
         /** Weight of the closing ه of "الله", which fast speech swallows. */
         val closingHa: Float = 0.35f,
         /** Tighter limit for the last word, which is the one missing from a cut-off phrase. */
-        val lastWordTolerance: Float = 0.45f,
+        val lastWordTolerance: Float = 0.65f,
     )
 
-    private class Node(val prev: Node?, val hit: Hit?, val depth: Int)
+    /** [cost] is the total cost of the story when this hit was made, so later costs can be told apart. */
+    private class Node(val prev: Node?, val hit: Hit?, val depth: Int, val cost: Double)
 
     private class Phrase(val letters: IntArray, val weight: FloatArray, val wordLimit: FloatArray, val wordStart: BooleanArray, val bonus: Float) {
         val n = letters.size
         // Index i = "i letters done". `on` sits on letter i, `gap` waits after it.
-        val on = FloatArray(n + 1) { INF }
-        val gap = FloatArray(n + 1) { INF }
+        val on = DoubleArray(n + 1) { INF }
+        val gap = DoubleArray(n + 1) { INF }
         val onWord = FloatArray(n + 1)
         val gapWord = FloatArray(n + 1)
         val onFrom = arrayOfNulls<Node>(n + 1)
@@ -65,22 +66,24 @@ class PhraseCounter(
         val gapStart = IntArray(n + 1)
         val gapSince = IntArray(n + 1)
         // Best way to have i letters done at the end of the previous frame, deletions included.
-        val done = FloatArray(n + 1)
+        val done = DoubleArray(n + 1)
         val doneWord = FloatArray(n + 1)
         val doneFrom = arrayOfNulls<Node>(n + 1)
         val doneStart = IntArray(n + 1)
     }
 
     companion object {
-        private const val INF = 1e9f
+        private const val INF = 1e12
         /** Silent frames that cost nothing: the model marks a letter once, not for its whole length. */
         private const val FREE_WAIT = 6
         /** A longer phrase that has made no progress for this many frames no longer delays a hit. */
-        private const val STALLED = 14
+        private const val STALLED = 9
+        /** Share of a longer phrase that may be wrong while it still delays a hit. */
+        private const val CLEAN = 0.15
         /** Absolute limit on that delay. */
         private const val MAX_WAIT = 150
 
-        private val neighbours = listOf("غخقك", "سصثز", "تطد", "حهع", "ذزظضد", "قك")
+        private val neighbours = listOf("غخقك", "سصثز", "تطد", "حهع", "ذزظضد", "لن", "اوي", "اه")
 
         private fun letterWeight(word: String, i: Int, closingHa: Float): Float = when (word[i]) {
             'ا' -> if (i == 0 && word.length > 2 && word[1] != 'ل') 0.6f else 0.25f
@@ -98,28 +101,28 @@ class PhraseCounter(
     private val graph: List<Phrase>
     private val near = Array(size) { a -> (0 until size).filter { b -> a != b && neighbours.any { alphabet[a] in it && alphabet[b] in it } }.toIntArray() }
     private val letterCost = FloatArray(size)
-    private var root = 0f
-    private var rootFrom = Node(null, null, 0)
+    private var root = 0.0
+    private var rootFrom = Node(null, null, 0, 0.0)
     private var committed = 0
     private var frame = 0
 
     init {
         graph = phrases.mapIndexed { index, text ->
             // The first phrase is the target; the rest exist only to tell it apart.
-            val ease = if (index == 0) 1f else tuning.rivalEase
+            val share = if (index == 0) tolerance else min(tolerance, tuning.rivalTolerance)
             val words = ArabicText.words(text)
             require(words.isNotEmpty()) { "phrase has no Arabic letters: $text" }
             val ids = ArrayList<Int>(); val w = ArrayList<Float>()
             val limit = ArrayList<Float>(); val starts = ArrayList<Boolean>()
             for ((at, word) in words.withIndex()) {
-                val share = if (at == words.lastIndex) tuning.lastWordTolerance else tuning.wordTolerance
+                val wordShare = if (at == words.lastIndex) tuning.lastWordTolerance else tuning.wordTolerance
                 val ws = word.indices.map { letterWeight(word, it, tuning.closingHa) }
                 for (i in word.indices) {
                     ids += alphabet.indexOf(word[i]); w += ws[i]
-                    limit += max(0.45f, ws.sum() * share); starts += (i == 0)
+                    limit += max(0.45f, ws.sum() * wordShare); starts += (i == 0)
                 }
             }
-            Phrase(ids.toIntArray(), w.toFloatArray(), limit.toFloatArray(), starts.toBooleanArray(), w.sum() * tolerance * ease)
+            Phrase(ids.toIntArray(), w.toFloatArray(), limit.toFloatArray(), starts.toBooleanArray(), w.sum() * share)
         }
     }
 
@@ -189,30 +192,19 @@ class PhraseCounter(
             if (p.n > 1 && p.on[p.n - 1] + w < end && p.onWord[p.n - 1] + w <= p.wordLimit[p.n - 1]) {
                 end = p.on[p.n - 1] + w; from = p.onFrom[p.n - 1]; start = p.onStart[p.n - 1]
             }
-            if (end - p.bonus < newRoot - 1e-4f) {
+            if (end - p.bonus < newRoot - 1e-6) {
                 newRoot = end - p.bonus
-                newFrom = Node(from, Hit(id, start, frame), from!!.depth + 1)
+                newFrom = Node(from, Hit(id, start, frame), from!!.depth + 1, newRoot)
             }
         }
         root = newRoot
         rootFrom = newFrom
-        rebase()
         frame++
         return confirm(false)
     }
 
     /** Ends the stream and returns whatever was still waiting for confirmation. */
     fun finish(): List<Hit> = confirm(true)
-
-    private fun rebase() {
-        if (root > -1000f) return
-        val shift = root
-        root = 0f
-        for (p in graph) for (i in 1..p.n) {
-            if (p.on[i] < INF / 2) p.on[i] -= shift
-            if (p.gap[i] < INF / 2) p.gap[i] -= shift
-        }
-    }
 
     private fun ancestor(node: Node, depth: Int): Node? {
         var n: Node? = node
@@ -239,21 +231,32 @@ class PhraseCounter(
         return out
     }
 
-    /** True while an unfinished phrase could still end up a better explanation than [candidate]. */
+    /**
+     * True while a longer phrase that is being said cleanly could still end up a better explanation
+     * than [candidate]. A muddled or stalled one does not hold up the count.
+     */
     private fun challenged(candidate: Node): Boolean {
-        for (p in graph) for (i in 1 until p.n) {
-            if (p.on[i] - p.bonus < root && ancestor(p.onFrom[i]!!, committed + 1) !== candidate) return true
-            if (frame - p.gapSince[i] < STALLED && p.gap[i] - p.bonus < root && ancestor(p.gapFrom[i]!!, committed + 1) !== candidate) return true
+        for (p in graph) {
+            var soFar = 0f
+            for (i in 1 until p.n) {
+                soFar += p.weight[i - 1]
+                val limit = CLEAN * soFar + 0.1
+                if (rivals(p.on[i], p.onFrom[i], p.bonus, limit, candidate)) return true
+                if (frame - p.gapSince[i] < STALLED && rivals(p.gap[i], p.gapFrom[i], p.bonus, limit, candidate)) return true
+            }
         }
         return false
     }
 
+    private fun rivals(cost: Double, from: Node?, bonus: Float, limit: Double, candidate: Node) =
+        cost < INF && cost - bonus < root && cost - from!!.cost <= limit && ancestor(from, committed + 1) !== candidate
+
     /** Forgets confirmed history so a session of thousands of repetitions stays small. */
     private fun trim() {
-        val fresh = Node(null, rootFrom.hit, 0)
+        val fresh = Node(null, rootFrom.hit, 0, rootFrom.cost)
         val old = rootFrom
         val moved = HashMap<Node, Node>()
-        fun move(n: Node): Node = if (n === old) fresh else moved.getOrPut(n) { Node(move(n.prev!!), n.hit, n.depth - committed) }
+        fun move(n: Node): Node = if (n === old) fresh else moved.getOrPut(n) { Node(move(n.prev!!), n.hit, n.depth - committed, n.cost) }
         for (p in graph) for (i in 1..p.n) {
             if (p.on[i] < INF) p.onFrom[i] = move(p.onFrom[i]!!)
             if (p.gap[i] < INF) p.gapFrom[i] = move(p.gapFrom[i]!!)

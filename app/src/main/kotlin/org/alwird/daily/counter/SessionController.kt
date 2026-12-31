@@ -15,6 +15,7 @@ import org.alwird.daily.WirdApp
 import org.alwird.daily.data.Dhikr
 import org.alwird.daily.data.SessionLog
 import org.alwird.daily.data.WirdDb
+import org.alwird.engine.KnownPhrases
 import org.alwird.engine.ListenerConfig
 import java.time.LocalDate
 
@@ -244,31 +245,4 @@ class SessionController(private val app: WirdApp) {
         val known = app.dao.dhikrs().first().map { it.text } + WirdDb.starters + KnownPhrases.all
         return s.current.dhikr.id to ListenerConfig(s.current.dhikr.text, known, set.sensitivity, set.countLongerForms)
     }
-}
-
-/** Common phrases that contain a shorter dhikr, so the counter can tell them apart. */
-object KnownPhrases {
-    val all = listOf(
-        "سبحان الله وبحمده سبحان الله العظيم",
-        "سبحان الله وبحمده عدد خلقه ورضا نفسه وزنة عرشه ومداد كلماته",
-        "سبحان الله والحمد لله ولا إله إلا الله والله أكبر",
-        "سبحان الله العظيم وبحمده",
-        "أستغفر الله العظيم",
-        "أستغفر الله العظيم وأتوب إليه",
-        "أستغفر الله العظيم الذي لا إله إلا هو الحي القيوم وأتوب إليه",
-        "الحمد لله رب العالمين",
-        "الحمد لله على كل حال",
-        "الحمد لله حمدا كثيرا طيبا مباركا فيه",
-        "الله أكبر كبيرا",
-        "لا إله إلا الله وحده لا شريك له",
-        "لا إله إلا الله وحده لا شريك له له الملك وله الحمد وهو على كل شيء قدير",
-        "لا إله إلا الله محمد رسول الله",
-        "لا إله إلا الله والله أكبر",
-        "لا حول ولا قوة إلا بالله العلي العظيم",
-        "اللهم صل على محمد وعلى آل محمد",
-        "اللهم صل على محمد وآل محمد",
-        "اللهم صل وسلم على نبينا محمد وعلى آله وصحبه أجمعين",
-        "حسبي الله لا إله إلا هو عليه توكلت وهو رب العرش العظيم",
-        "لا إله إلا أنت سبحانك إني كنت من الظالمين",
-    )
 }
