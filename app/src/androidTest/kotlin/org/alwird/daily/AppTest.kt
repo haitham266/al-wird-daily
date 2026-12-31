@@ -1,0 +1,174 @@
+package org.alwird.daily
+
+import android.Manifest
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import kotlinx.coroutines.runBlocking
+import org.alwird.daily.counter.Mic
+import org.alwird.daily.data.ThemeMode
+import org.alwird.engine.DhikrListener
+import org.alwird.engine.ListenerConfig
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+import java.time.LocalDate
+
+/** Drives the real app on a device: real database, real speech model, real microphone service. */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class AppTest {
+    @get:Rule(order = 0) val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        *(if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS) else arrayOf(Manifest.permission.RECORD_AUDIO)),
+    )
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+    private val app get() = rule.activity.wird
+
+    @Before fun city() = runBlocking {
+        app.store.update { it.copy(latitude = 15.3694, longitude = 44.1910, placeName = "صنعاء", fontScale = 1f, theme = ThemeMode.LIGHT, arabicDigits = true) }
+    }
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+    }
+
+    private fun tab(t: String) = rule.onAllNodesWithText(t).onFirst().performClick()
+    private fun wait(text: String, ms: Long = 8000) = rule.waitUntil(ms) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun scrollTo(text: String) = rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text, substring = true))
+
+    @Test fun a_everyTabOpens() {
+        wait("الصلاة القادمة"); shot("01-home")
+        tab("القرآن"); wait("الفاتحة"); shot("02-quran")
+        tab("المسبحة"); wait("أورادي"); shot("03-tasbih")
+        tab("الأذكار"); wait("أذكار الصباح"); shot("04-adhkar")
+        tab("المزيد"); wait("الإحصائيات والسجل"); shot("05-more")
+    }
+
+    @Test fun b_dedicationShowsNameAndNumber() {
+        tab("المزيد"); wait("الإحصائيات والسجل")
+        scrollTo("من هيثم العريفي")
+        rule.onNodeWithText("هذا البرنامج مجاني لوجه الله تعالى").assertIsDisplayed()
+        rule.onNodeWithText("من هيثم العريفي").assertIsDisplayed()
+        scrollTo("مراسلة هيثم على واتساب")
+        rule.onNodeWithText("00967 775 130 005").assertIsDisplayed()
+        shot("06-dedication")
+    }
+
+    @Test fun c_manualCountingSavesUndoesAndFinishes() {
+        val before = runBlocking { app.dao.count(LocalDate.now().toString(), 0, 1) ?: 0 }
+        tab("المسبحة"); wait("أورادي"); scrollTo("أَسْتَغْفِرُ اللَّهَ")
+        rule.onAllNodesWithText("أَسْتَغْفِرُ اللَّهَ").onFirst().performClick()
+        wait("بدء الاستماع")
+        repeat(5) { rule.onNodeWithTag("ring").performClick() }
+        rule.waitUntil(5000) { app.session.session.value?.current?.done == before + 5 }
+        shot("07-counter")
+        rule.onNodeWithContentDescription("تراجع").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("إنقاص").performClick()
+        rule.waitUntil(5000) { app.session.session.value?.current?.done == before + 3 }
+        assertEquals(before + 3, runBlocking { app.dao.count(LocalDate.now().toString(), 0, 1) })
+        rule.onNodeWithText("إنهاء").performScrollTo().performClick()
+        wait("تقبّل الله منك"); shot("08-summary")
+        rule.onNodeWithText("تم").performScrollTo().performClick()
+    }
+
+    @Test fun d_microphoneServiceListensPausesAndStops() {
+        rule.runOnUiThread { app.session.open(2, 0) }
+        rule.waitUntil(5000) { app.session.session.value?.current?.dhikr?.id == 2L }
+        rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, "counter").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        wait("بدء الاستماع"); rule.onNodeWithText("بدء الاستماع").performScrollTo().performClick()
+        rule.waitUntil(20000) { app.session.session.value?.mic == Mic.LISTENING }
+        shot("09-listening")
+        val nm = rule.activity.getSystemService(android.app.NotificationManager::class.java)
+        rule.waitUntil(8000) { nm.activeNotifications.any { it.id == 7 } }
+        // Leave the app: the session must keep listening in the background.
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+        Thread.sleep(4000)
+        assertEquals(Mic.LISTENING, app.session.session.value?.mic)
+        app.startService(Intent(app, org.alwird.daily.counter.ListeningService::class.java).setAction("pause"))
+        Thread.sleep(1500); assertEquals(Mic.PAUSED, app.session.session.value?.mic)
+        app.startService(Intent(app, org.alwird.daily.counter.ListeningService::class.java).setAction("resume"))
+        Thread.sleep(3000); assertEquals(Mic.LISTENING, app.session.session.value?.mic)
+        app.startService(Intent(app, org.alwird.daily.counter.ListeningService::class.java).setAction("end"))
+        Thread.sleep(1500)
+        assertTrue(app.session.session.value?.finished == true)
+        assertTrue(nm.activeNotifications.none { it.id == 7 })
+        rule.runOnUiThread { app.session.close() }
+    }
+
+    @Test fun e_speechModelRunsOnTheDevice() {
+        val listener = DhikrListener(app.model.get(), ListenerConfig("سبحان الله"))
+        val noise = java.util.Random(1)
+        val t = System.nanoTime()
+        val hits = listener.accept(FloatArray(16000 * 10) { (noise.nextGaussian() * .03).toFloat() }).size + listener.finish().size
+        println("model time for 10 s: ${(System.nanoTime() - t) / 1_000_000} ms")
+        assertEquals(0, hits)
+    }
+
+    @Test fun f_wirdMovesToTheNextDhikrByItself() {
+        rule.runOnUiThread { app.session.open(0, 1) }
+        rule.waitUntil(5000) { app.session.session.value?.wirdId == 1L }
+        val s = app.session.session.value!!
+        rule.runOnUiThread { app.session.add(s.remaining) }
+        rule.waitUntil(5000) { app.session.session.value?.index == s.index + 1 }
+        rule.runOnUiThread { app.session.close() }
+    }
+
+    @Test fun g_customDhikrCanBeAddedAndFound() {
+        tab("المسبحة"); wait("ذكر جديد"); rule.onNodeWithText("ذكر جديد").performClick()
+        wait("حفظ الذكر"); shot("10-new-dhikr")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("رب اغفر لي وتب علي")
+        scrollTo("حفظ الذكر"); rule.onNodeWithText("حفظ الذكر").performClick()
+        wait("أورادي"); scrollTo("رب اغفر لي وتب علي")
+    }
+
+    @Test fun h_quranReadingAndSearch() {
+        tab("القرآن"); wait("الفاتحة")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("الله لا اله الا هو الحي القيوم")
+        wait("البقرة، الآية ٢٥٥"); rule.onNodeWithText("البقرة، الآية ٢٥٥").performClick()
+        wait("سورة البقرة"); wait("ٱلْحَىُّ ٱلْقَيُّومُ"); shot("11-reader")
+        rule.waitUntil(8000) { app.settings.value.readSurah == 2 && app.settings.value.readAyah >= 250 }
+    }
+
+    @Test fun i_everyScreenFitsLargeTextAndNight() {
+        runBlocking { app.store.update { it.copy(fontScale = 1.5f, theme = ThemeMode.DARK) } }
+        wait("الصلاة القادمة"); shot("12-home-large-night")
+        for (r in listOf("group/morning", "stats", "voice", "alerts", "reminders", "prayer", "display", "cards", "sources", "wird/1", "dhikr/1", "surah/112/1")) {
+            rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, r).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+            rule.waitForIdle(); Thread.sleep(700); shot("13-" + r.replace('/', '-'))
+        }
+        rule.runOnUiThread { app.session.open(3, 0) }
+        rule.waitUntil(5000) { app.session.session.value != null }
+        rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, "counter").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        wait("بدء الاستماع"); rule.onNodeWithText("إنهاء").performScrollTo().assertIsDisplayed(); shot("14-counter-large-night")
+        rule.runOnUiThread { app.session.close() }
+        runBlocking { app.store.update { it.copy(fontScale = 1f, theme = ThemeMode.LIGHT) } }
+    }
+}

@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "al-wird-daily"
-include(":engine")
+include(":engine", ":app")
