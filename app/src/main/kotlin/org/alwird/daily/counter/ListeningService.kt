@@ -212,7 +212,7 @@ class ListeningService : LifecycleService() {
     private fun preferredInput(): AudioDeviceInfo? {
         val inputs = getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)
         val order = intArrayOf(AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_WIRED_HEADSET, TYPE_BLE_HEADSET)
-        return order.firstNotNullOfOrNull { type -> inputs.firstOrNull { it.type == type } }
+        return order.toList().firstNotNullOfOrNull { type -> inputs.firstOrNull { it.type == type } }
     }
 
     private fun name(d: AudioDeviceInfo?): String = when (d?.type) {
