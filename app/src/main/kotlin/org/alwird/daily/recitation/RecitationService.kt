@@ -45,14 +45,15 @@ class RecitationService : MediaSessionService() {
         repeater = wird.scope.launch {
             var track = ""; var ayah = 0; var done = 0
             while (true) {
-                delay(80)
+                delay(50)
                 if (!player.isPlaying) continue
                 val t = player.currentMediaItem?.mediaId?.let(Track::parse) ?: continue
                 val times = wird.settings.value.ayahRepeat
                 if (!t.reciter.timed || t.ayah > 0 || times <= 1) { ayah = 0; continue }
                 val timing = wird.timings.load(t.reciter, t.surah) ?: run { delay(5000); null } ?: continue
                 val at = player.currentPosition; val now = timing.at(at)
-                val ended = ayah > 0 && t.id == track && ((now == ayah + 1 && at - timing.start(now) < 1000) || (now == ayah && ayah == timing.ayahs && at >= timing.end - 120))
+                // Turning back a moment early keeps the next ayah from being heard or lit.
+                val ended = ayah > 0 && t.id == track && ((now == ayah && at >= timing.end(ayah) - 130) || (now == ayah + 1 && at - timing.start(now) < 1000))
                 if (ended && done < times - 1) { done++; player.seekTo(timing.start(ayah).toLong()) }
                 else if (now != ayah || t.id != track) { ayah = now; done = 0; track = t.id }
             }

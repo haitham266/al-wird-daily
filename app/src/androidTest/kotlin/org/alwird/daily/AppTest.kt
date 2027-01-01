@@ -208,13 +208,16 @@ class AppTest {
         }
         runBlocking { app.store.update { it.copy(ayahRepeat = 2) } }
         rule.waitUntil(5000) { app.settings.value.ayahRepeat == 2 }
+        try {
         rule.runOnUiThread { app.recitation.play(112, 1, org.alwird.daily.recitation.Reciters.of("lahoni")) }
         val started = System.currentTimeMillis()
         rule.waitUntil(60000) { app.recitation.now.value?.let { it.surah == 112 && it.ayah == 2 } == true }
         println("FOLLOW repeat reached ayah 2 after ${System.currentTimeMillis() - started} ms of ${app.timings.peek(org.alwird.daily.recitation.Reciters.of("lahoni"), 112)!!.start(2)}")
         assertTrue(System.currentTimeMillis() - started > app.timings.peek(org.alwird.daily.recitation.Reciters.of("lahoni"), 112)!!.start(2) + 1500)
-        rule.runOnUiThread { app.recitation.stop() }
-        runBlocking { app.store.update { it.copy(ayahRepeat = 1) } }
+        } finally {
+            rule.runOnUiThread { app.recitation.stop() }
+            runBlocking { app.store.update { it.copy(ayahRepeat = 1) } }
+        }
     }
 
     @Test fun l_missingSurahIsExplainedAndOwnFilesPlay() {
