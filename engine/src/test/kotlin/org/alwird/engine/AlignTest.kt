@@ -24,7 +24,8 @@ class AlignTest {
     private fun ayahs(surah: Int): List<List<String>> {
         val from = counts.take(surah - 1).sum()
         return List(counts[surah - 1]) { a ->
-            val w = ArabicText.words(text[from + a])
+            // The text writes the basmala in front of the first ayah.
+            val w = ArabicText.words(text[from + a]).let { if (a == 0 && surah != 1 && surah != 9) { check(it.take(1) == listOf("بسم")); it.drop(4) } else it }
             if (w.isNotEmpty() && a < 2 && w[0] in opening && surah != 94 && surah != 105 && !(w[0] == "ق" && surah != 50) && !(w[0] == "ن" && surah != 68)) w[0].map { names.getValue(it) } + w.drop(1) else w
         }
     }
