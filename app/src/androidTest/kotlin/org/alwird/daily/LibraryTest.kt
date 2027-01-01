@@ -156,7 +156,7 @@ class LibraryTest {
         val order = app.settings.value.cardOrder
         assertEquals(order.indexOf(HomeCard.WIRD) + 1, order.indexOf(HomeCard.LIBRARY))
         wait("الصلاة القادمة"); rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("المكتبة الإسلامية")); rule.waitForIdle(); shot("36-home-library")
-        rule.onAllNodesWithText("المكتبة الإسلامية").onFirst().performClick()
+        rule.onNodeWithTag("library-card").performSemanticsAction(SemanticsActions.OnClick)
         wait("كتاب اليوم", 20000); shot("37-library")
         scrollTo("الأقسام"); shot("38-sections")
         scrollTo("الحديث النبوي"); rule.onAllNodesWithText("الحديث النبوي").onFirst().performClick()
@@ -196,7 +196,7 @@ class LibraryTest {
 
     @Test fun i_bookIsReadAloudInTheBackground() {
         val id = "0620IbnQudamaMaqdisi.LumcatIctiqad"
-        open("book/$id"); wait("استمع إلى الكتاب", 20000); rule.onNodeWithText("استمع إلى الكتاب").performClick()
+        open("book/$id"); wait("استمع إلى الكتاب", 20000); rule.onNodeWithText("استمع إلى الكتاب").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitUntil(20000) { app.speaker.now.value?.let { it.key == id && it.playing && !it.loading } == true }
         shot("48-speech-bar")
         val nm = rule.activity.getSystemService(android.app.NotificationManager::class.java)

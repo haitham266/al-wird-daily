@@ -163,7 +163,7 @@ fun SpeechScreen(back: () -> Unit) {
             Slider(pitch, { pitch = it }, valueRange = .6f..1.5f, steps = 8, onValueChangeFinished = { use { it.copy(speechPitch = pitch) } })
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Muted("أغلظ"); Muted("أرفع") }
         } }
-        if (engines.size > 1) item { Panel {
+        if (engines.size > 1 || (engines.isNotEmpty() && voices?.isEmpty() == true)) item { Panel {
             Text("محرك النطق", style = MaterialTheme.typography.titleMedium)
             ChoiceRow("محرك الهاتف المعتاد", set.speechEngine.isEmpty()) { app.edit { it.copy(speechEngine = "", speechVoice = "") } }
             for (e in engines) ChoiceRow(e.title, set.speechEngine == e.name) { app.edit { it.copy(speechEngine = e.name, speechVoice = "") } }

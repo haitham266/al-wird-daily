@@ -1,0 +1,1 @@
+`books.tsv` and `library.json` are derived from the metadata of [OpenITI](https://github.com/OpenITI/RELEASE) 2025.1.9 and are shared under the same licence, CC BY-NC-SA 4.0, as are the texts in `app/src/main/assets/library/books`. The app reads these two files when the user asks for a catalogue update.

@@ -100,8 +100,8 @@ class Speaker(private val app: WirdApp) {
             app.scope.launch(Dispatchers.Main) {
                 if (made !== tts || made == null) return@launch
                 val t = made!!
-                if (status != TextToSpeech.SUCCESS) { fail("لا يوجد محرك نطق يعمل في هذا الهاتف. ثبّت محرك نطق يدعم العربية من إعدادات الهاتف.", true); voices.value = emptyList(); return@launch }
                 engines.value = t.engines.map { SpeechEngine(it.name, it.label) }
+                if (status != TextToSpeech.SUCCESS) { fail("لا يوجد محرك نطق يعمل في هذا الهاتف. ثبّت محرك نطق يدعم العربية من إعدادات الهاتف.", true); voices.value = emptyList(); return@launch }
                 t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 t.setOnUtteranceProgressListener(listener)
                 voices.value = list(t)
