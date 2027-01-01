@@ -2,7 +2,7 @@ name: release
 on:
   workflow_dispatch:
     inputs:
-      version: { description: 'رقم الإصدار', default: '1.4.0', required: true }
+      version: { description: 'رقم الإصدار', default: '1.4.1', required: true }
   push: { tags: ['v*'] }
 permissions: { contents: write }
 jobs:

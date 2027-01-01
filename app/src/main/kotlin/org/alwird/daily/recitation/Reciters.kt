@@ -55,8 +55,8 @@ object Reciters {
         Reciter("yamani", "وديع اليمني", CDN + "wadee-yamani/r1/", false, "المصحف المرتل", timings = BUNDLED),
         Reciter("dukhain", "هيثم الدخين", CDN + "haitham-dukhain/r1/", false, timings = QUA + "haitham_al_dukhain_mp3quran.zip#9e99a8fb6f7c72e50c79803db9d4cf3a455e0bb74cb969343b441e20017e31c7"),
         Reciter("lahoni", "مصطفى اللاهوني", CDN + "mustafa-lahouni/r1/", false, timings = BUNDLED),
-        Reciter("shukri", "عبد العزيز شوكري", "https://media.way2quran.com/abdulaziz-shukri/warsh-an-nafi/", false, "برواية ورش، 75 سورة: الفاتحة ومن فصلت إلى الناس", (41..114).toSet() + 1),
-        Reciter("suhaim", "عبد العزيز سحيم", "https://cdn.mp3quran.net/download/audio/abdelaziz-sheim/r1/", false, "برواية ورش، 16 سورة", setOf(1, 18, 19, 31, 49, 50, 51, 55, 56, 66, 67, 72, 75, 87, 89, 112)),
+        Reciter("shukri", "عبد العزيز شوكري", "https://media.way2quran.com/abdulaziz-shukri/warsh-an-nafi/", false, "برواية ورش، 75 سورة: الفاتحة ومن فصلت إلى الناس", (41..114).toSet() + 1, BUNDLED),
+        Reciter("suhaim", "عبد العزيز سحيم", "https://cdn.mp3quran.net/download/audio/abdelaziz-sheim/r1/", false, "برواية ورش، 16 سورة", setOf(1, 18, 19, 31, 49, 50, 51, 55, 56, 66, 67, 72, 75, 87, 89, 112), BUNDLED),
         Reciter("abbad_sanaani", "فارس عباد (المقام الصنعاني)", "", false, "من ملفات تضيفها من هاتفك"),
         Reciter("yamani_sanaani", "وديع اليمني (المقام الصنعاني)", "", false, "من ملفات تضيفها من هاتفك"),
     )

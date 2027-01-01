@@ -83,5 +83,14 @@ class LogicTest {
         assertEquals(7720, t.end(1)); assertEquals(19879, t.end(4)); assertEquals(10080, t.start(3))
     }
 
+    @Test fun timingsFitTheMushaf() {
+        val counts = java.io.File("src/main/assets/quran/surahs.txt").readLines().filter { it.isNotEmpty() }.map { it.split('|')[3].toInt() }
+        for (r in Reciters.all.filter { it.timings == Reciters.BUNDLED }) {
+            val all = java.io.File("src/main/assets/timings/${r.id}.txt").readLines().filter { it.isNotEmpty() }.associate(org.alwird.daily.recitation.Timing::parse)
+            assertEquals(r.id, r.surahs ?: (1..114).toSet(), all.keys)
+            for ((s, t) in all) { assertEquals(counts[s - 1], t.ayahs); assertTrue((1..t.ayahs).all { t.start(it) < t.end(it) }) }
+        }
+    }
+
     @Test fun thirtyJuz() = assertEquals(30, Content.juz.size)
 }
