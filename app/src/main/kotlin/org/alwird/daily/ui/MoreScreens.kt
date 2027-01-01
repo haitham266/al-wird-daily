@@ -90,6 +90,10 @@ import java.time.LocalDate
 @Composable
 fun MoreScreen(go: (String) -> Unit) = Page("المزيد") {
     item { NavRow(Ico.Chart, "الإحصائيات والسجل", "تقدّمك في الأيام السابقة") { go("stats") } }
+    item { SectionTitle("المكتبة") }
+    item { NavRow(Ico.Library, "المكتبة الإسلامية", "كتب كاملة للقراءة والاستماع") { go("library") } }
+    item { NavRow(Ico.Book, "التفاسير", "التفسير الافتراضي والتنزيل") { go("tafsirs") } }
+    item { NavRow(Ico.Headphones, "القراءة الصوتية", "الصوت والسرعة ومحرك النطق") { go("speech") } }
     item { SectionTitle("الإعدادات") }
     item { NavRow(Ico.Mic, "المسبحة الصوتية", "الحساسية ومعايرة صوتك") { go("voice") } }
     item { NavRow(Ico.Bell, "التنبيهات والاهتزاز", "النغمة ونمط الاهتزاز ومتى تُنبَّه") { go("alerts") } }
@@ -142,7 +146,7 @@ private fun openWhatsApp(context: Context) {
 fun SourcesScreen(back: () -> Unit) = Page("الخصوصية والمصادر", back) {
     item { Panel {
         Text("خصوصيتك", style = MaterialTheme.typography.titleMedium)
-        Text("لا يغادر صوتك ولا سجلك هاتفك. يُحلَّل الصوت لحظياً في الذاكرة ولا يُسجَّل ولا يُحفظ، ولا يعمل الميكروفون إلا في جلسة تبدؤها بنفسك ويظهر معها إشعار دائم.\n\nيُستخدم الإنترنت لشيء واحد: تشغيل تلاوة القرآن أو تنزيلها حين تطلبها. يتصل هاتفك حينها بموقع everyayah.com أو mp3quran.net أو way2quran.com مباشرة، فيرى الموقع عنوان اتصالك واسم السورة كأي موقع تزوره.", style = MaterialTheme.typography.bodyMedium)
+        Text("لا يغادر صوتك ولا سجلك هاتفك. يُحلَّل الصوت لحظياً في الذاكرة ولا يُسجَّل ولا يُحفظ، ولا يعمل الميكروفون إلا في جلسة تبدؤها بنفسك ويظهر معها إشعار دائم.\n\nيُستخدم الإنترنت حين تطلب أنت شيئاً: تشغيل تلاوة أو تنزيلها، أو تنزيل كتاب، أو فتح تفسير غير محفوظ، أو تحديث الفهرس. يتصل هاتفك حينها بالمصدر مباشرة (everyayah.com أو mp3quran.net أو way2quran.com للتلاوة، وgithubusercontent.com أو jsdelivr.net للكتب والتفاسير)، فيرى المصدر عنوان اتصالك واسم الملف كأي موقع تزوره.\n\nموضع قراءتك وعلاماتك وملاحظاتك وإحصائياتك تبقى على هاتفك. والقراءة الصوتية يقوم بها محرك النطق الذي في هاتفك، وبعض أصواته يرسل النص إلى صاحب المحرك إن اخترت صوتاً مكتوباً بجانبه «يحتاج إنترنت».", style = MaterialTheme.typography.bodyMedium)
         Text("مجاني بالكامل: بلا إعلانات ولا اشتراكات ولا مشتريات ولا حساب.", style = MaterialTheme.typography.bodyMedium)
     } }
     item { SectionTitle("المصادر والتراخيص") }
@@ -151,8 +155,12 @@ fun SourcesScreen(back: () -> Unit) = Page("الخصوصية والمصادر", 
         "الأذكار وتخريجها" to "كتاب «حصن المسلم» للشيخ سعيد بن علي بن وهف القحطاني رحمه الله، من النسخة المفرّغة HisnElMuslim (رخصة MIT).",
         "نموذج التعرف الصوتي" to "quran-asr-tiny (رخصة MIT)، يعمل على الجهاز عبر ONNX Runtime (رخصة MIT).",
         "التلاوات الصوتية" to "تُشغَّل من EveryAyah.com وMP3Quran.net وWay2Quran.com مباشرة، والحقوق لأصحابها من القرّاء والناشرين.",
+        "كتب المكتبة" to "مدونة OpenITI، الإصدار 2025.1.9 (رخصة CC BY-NC-SA 4.0). الكتب لمؤلفين توفوا حتى سنة 1340 هـ، فهي في الملك العام، ولم يُغيَّر من ألفاظها شيء. أُزيلت رموز الترقيم الآلي وحدها.",
+        "التفسير الميسّر (V1.0.1)" to "الناشر: مجمع الملك فهد لطباعة المصحف الشريف. المصدر: موسوعة القرآن الكريم QuranEnc.com.",
+        "المختصر في التفسير (V1.0.0)" to "الناشر: مركز تفسير للدراسات القرآنية. المصدر: موسوعة القرآن الكريم QuranEnc.com.",
+        "بقية التفاسير" to "مشروع tafsir_api (رخصة MIT) ومصادره، ومنها Quranpedia. التفاسير لأصحابها، ومعظمها في الملك العام.",
         "حساب المواقيت" to "مكتبة Adhan من Batoul Apps (رخصة MIT).",
-        "الخطوط" to "أميري وأميري قرآن وIBM Plex Sans Arabic (رخصة SIL OFL 1.1).",
+        "الخطوط" to "أميري وأميري قرآن وIBM Plex Sans Arabic وNoto Naskh Arabic (رخصة SIL OFL 1.1).",
     )) item { Panel { Text(t, style = MaterialTheme.typography.titleMedium); Muted(d) } }
     item { Muted("إذا وجدت خطأ في نص أو تخريج فأبلغنا عبر واتساب من أسفل صفحة المزيد لنصححه.") }
 }

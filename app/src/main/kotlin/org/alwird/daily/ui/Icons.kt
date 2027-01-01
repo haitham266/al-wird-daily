@@ -69,5 +69,13 @@ object Ico {
     val Drop = icon("drop", "M12,3.5C15.5,8 18,11 18,14a6,6 0 0,1 -12,0C6,11 8.5,8 12,3.5Z")
     val Leaf = icon("leaf", "M5,19C5,10 10,5 19.5,4.5C19.5,14 14,19 5,19ZM5,19L13,11")
 
+    val Headphones = icon("headphones", "M4,15V12a8,8 0 0,1 16,0V15M4,15a2.2,2.2 0 0,1 4.4,0V18a2.2,2.2 0 0,1 -4.4,0ZM15.6,15a2.2,2.2 0 0,1 4.4,0V18a2.2,2.2 0 0,1 -4.4,0Z")
+    val Library = icon("library", "M4,4.5H8.5V19.5H4ZM8.5,4.5H13V19.5H8.5ZM14.2,6L18.2,5L21,18.5L17,19.5ZM4,8H8.5M8.5,16H13")
+    val Font = icon("font", "M3.5,18.5L9,5.5L14.5,18.5M5.5,14H12.5M15.5,18.5L18,11.5L20.5,18.5M16.4,16.2H19.6")
+    val Note = icon("note", "M5,4H19V14.5L14,20H5ZM14,20V14.5H19M8.5,8.5H15.5M8.5,12H12")
+    val Marker = icon("marker", "M8,14L16.5,4.5L20,8L10.5,16.5ZM8,14L6.5,18H9L10.5,16.5M4,20.5H20")
+    val Timer = icon("timer", "M12,6a7,7 0 1,0 0,14a7,7 0 1,0 0,-14ZM12,9.5V13L14.5,14.8M9.5,3H14.5")
+    val Globe = icon("globe", "M12,3.5a8.5,8.5 0 1,0 0,17a8.5,8.5 0 1,0 0,-17ZM3.5,12H20.5M12,3.5C8,8 8,16 12,20.5C16,16 16,8 12,3.5Z")
+
     val dhikr = listOf(Beads, Star, Leaf, Heart, Drop, Moon)
 }

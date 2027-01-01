@@ -57,6 +57,7 @@ val DhikrColors = listOf(Color(0xFF2F7D64), Color(0xFF8A9150), Color(0xFFB08D3E)
 
 val PlexArabic = FontFamily(Font(R.font.plex_arabic_regular), Font(R.font.plex_arabic_medium, FontWeight.Medium), Font(R.font.plex_arabic_semibold, FontWeight.SemiBold))
 val Amiri = FontFamily(Font(R.font.amiri_regular), Font(R.font.amiri_bold, FontWeight.Bold))
+val Naskh = FontFamily(Font(R.font.noto_naskh))
 val AmiriQuran = FontFamily(Font(R.font.amiri_quran))
 
 private fun ui(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =

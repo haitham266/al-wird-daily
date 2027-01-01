@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Downloads can be fetched again, and would push the user's own data over the size limit of the backup. -->
+<full-backup-content>
+    <exclude domain="file" path="library/books" />
+    <exclude domain="file" path="tafsir" />
+    <exclude domain="file" path="recitation" />
+</full-backup-content>

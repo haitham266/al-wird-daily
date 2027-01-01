@@ -26,8 +26,12 @@ enum class Buzz(val title: String, val pattern: LongArray) {
     SOFT("متدرج", longArrayOf(0, 60, 80, 110, 80, 220)),
 }
 enum class HomeCard(val title: String) {
-    PRAYER("مواقيت الصلاة"), WIRD("الوِرد اليومي"), RESUME("استكمال آخر جلسة"), SHORTCUTS("الاختصارات"), QURAN("متابعة القراءة"), STATS("إحصائيات اليوم")
+    PRAYER("مواقيت الصلاة"), WIRD("الوِرد اليومي"), LIBRARY("المكتبة الإسلامية"), RESUME("استكمال آخر جلسة"), SHORTCUTS("الاختصارات"), QURAN("متابعة القراءة"), STATS("إحصائيات اليوم")
 }
+
+/** How a book's page looks. */
+enum class PageTone(val title: String) { AUTO("تلقائي"), DAY("نهاري"), SEPIA("مريح للعين"), NIGHT("ليلي") }
+enum class BookFace(val title: String) { AMIRI("أميري"), NASKH("نسخ"), PLEX("حديث") }
 
 data class Settings(
     val theme: ThemeMode = ThemeMode.AUTO,
@@ -66,6 +70,16 @@ data class Settings(
     val ayahRepeat: Int = 1,
     val nextSurah: Boolean = true,
     val welcomed: Boolean = false,
+    val bookFont: Float = 20f,
+    val bookFace: BookFace = BookFace.NASKH,
+    val pageTone: PageTone = PageTone.AUTO,
+    val tafsir: String = "ar-tafsir-muyassar",
+    val tafsirFont: Float = 19f,
+    /** Empty = the phone's default engine and its best Arabic voice. */
+    val speechEngine: String = "",
+    val speechVoice: String = "",
+    val speechRate: Float = 1f,
+    val speechPitch: Float = 1f,
 )
 
 class SettingsStore(private val context: Context) {
@@ -82,6 +96,9 @@ class SettingsStore(private val context: Context) {
         val lastDhikr = longPreferencesKey("lastDhikr"); val lastWird = longPreferencesKey("lastWird")
         val reciter = stringPreferencesKey("reciter"); val repeat = intPreferencesKey("ayahRepeat"); val next = booleanPreferencesKey("nextSurah")
         val active = longPreferencesKey("activeWird"); val welcomed = booleanPreferencesKey("welcomed")
+        val bookFont = floatPreferencesKey("bookFont"); val bookFace = stringPreferencesKey("bookFace"); val pageTone = stringPreferencesKey("pageTone")
+        val tafsir = stringPreferencesKey("tafsir"); val tafsirFont = floatPreferencesKey("tafsirFont")
+        val engine = stringPreferencesKey("speechEngine"); val voice = stringPreferencesKey("speechVoice"); val rate = floatPreferencesKey("speechRate"); val pitch = floatPreferencesKey("speechPitch")
     }
 
     val flow: Flow<Settings> = context.store.data.map(::read)
@@ -104,11 +121,14 @@ class SettingsStore(private val context: Context) {
             continueAfterGoal = p[K.cont] ?: d.continueAfterGoal, keepScreenOn = p[K.screen] ?: d.keepScreenOn,
             latitude = p[K.lat], longitude = p[K.lon], placeName = p[K.place] ?: "", method = p[K.method] ?: d.method,
             hanafiAsr = p[K.hanafi] ?: d.hanafiAsr, hijriShift = p[K.hijri] ?: d.hijriShift,
-            cardOrder = saved + HomeCard.entries.filter { it !in saved },
+            cardOrder = order(saved),
             hiddenCards = p[K.hidden]?.split(',')?.mapNotNull { n -> HomeCard.entries.firstOrNull { it.name == n } }?.toSet() ?: emptySet(),
             readSurah = p[K.surah] ?: 0, readAyah = p[K.ayah] ?: 1, quranFont = p[K.qFont] ?: d.quranFont,
             lastDhikr = p[K.lastDhikr] ?: 0, lastWird = p[K.lastWird] ?: 0, activeWird = p[K.active] ?: 1, welcomed = p[K.welcomed] ?: false,
             reciter = p[K.reciter] ?: d.reciter, ayahRepeat = p[K.repeat] ?: 1, nextSurah = p[K.next] ?: true,
+            bookFont = p[K.bookFont] ?: d.bookFont, bookFace = parse(p[K.bookFace], d.bookFace), pageTone = parse(p[K.pageTone], d.pageTone),
+            tafsir = p[K.tafsir] ?: d.tafsir, tafsirFont = p[K.tafsirFont] ?: d.tafsirFont,
+            speechEngine = p[K.engine] ?: "", speechVoice = p[K.voice] ?: "", speechRate = p[K.rate] ?: 1f, speechPitch = p[K.pitch] ?: 1f,
         )
     }
 
@@ -123,5 +143,18 @@ class SettingsStore(private val context: Context) {
         p[K.surah] = s.readSurah; p[K.ayah] = s.readAyah; p[K.qFont] = s.quranFont
         p[K.lastDhikr] = s.lastDhikr; p[K.lastWird] = s.lastWird; p[K.active] = s.activeWird; p[K.welcomed] = s.welcomed
         p[K.reciter] = s.reciter; p[K.repeat] = s.ayahRepeat; p[K.next] = s.nextSurah
+        p[K.bookFont] = s.bookFont; p[K.bookFace] = s.bookFace.name; p[K.pageTone] = s.pageTone.name
+        p[K.tafsir] = s.tafsir; p[K.tafsirFont] = s.tafsirFont
+        p[K.engine] = s.speechEngine; p[K.voice] = s.speechVoice; p[K.rate] = s.speechRate; p[K.pitch] = s.speechPitch
     }
+}
+
+/** Keeps the user's own order; a card that is new to him comes in at its natural place. */
+fun order(saved: List<HomeCard>): List<HomeCard> {
+    val list = saved.toMutableList()
+    for (c in HomeCard.entries) if (c !in list) {
+        val before = HomeCard.entries.getOrNull(c.ordinal - 1)
+        list.add(list.indexOf(before) + 1, c)
+    }
+    return list
 }

@@ -1,0 +1,125 @@
+{
+ "version": 1,
+ "count": 4689,
+ "base": "https://raw.githubusercontent.com/OpenITI/RELEASE/cfc4157a3cf2054c0888f133970a4eaa3e22e58c/data/",
+ "source": "OpenITI 2025.1.9",
+ "license": "CC BY-NC-SA 4.0",
+ "sections": [
+  {
+   "key": "quran",
+   "title": "القرآن الكريم وعلومه"
+  },
+  {
+   "key": "tafsir",
+   "title": "التفسير وأسباب النزول"
+  },
+  {
+   "key": "tajwid",
+   "title": "التجويد والقراءات"
+  },
+  {
+   "key": "aqida",
+   "title": "العقيدة والتوحيد وأصول الدين"
+  },
+  {
+   "key": "names",
+   "title": "أسماء الله الحسنى"
+  },
+  {
+   "key": "hadith",
+   "title": "الحديث النبوي"
+  },
+  {
+   "key": "sharh",
+   "title": "شروح الحديث"
+  },
+  {
+   "key": "mustalah",
+   "title": "علوم الحديث ومصطلحه"
+  },
+  {
+   "key": "fiqh",
+   "title": "الفقه العام والمقارن"
+  },
+  {
+   "key": "hanafi",
+   "title": "الفقه الحنفي"
+  },
+  {
+   "key": "maliki",
+   "title": "الفقه المالكي"
+  },
+  {
+   "key": "shafii",
+   "title": "الفقه الشافعي"
+  },
+  {
+   "key": "hanbali",
+   "title": "الفقه الحنبلي"
+  },
+  {
+   "key": "schools",
+   "title": "فقه المدارس الأخرى"
+  },
+  {
+   "key": "usul",
+   "title": "أصول الفقه وقواعده"
+  },
+  {
+   "key": "fatawa",
+   "title": "الفتاوى والأحكام"
+  },
+  {
+   "key": "faraid",
+   "title": "المواريث والفرائض"
+  },
+  {
+   "key": "economy",
+   "title": "الاقتصاد الإسلامي والسياسة الشرعية"
+  },
+  {
+   "key": "sira",
+   "title": "السيرة النبوية والشمائل"
+  },
+  {
+   "key": "qisas",
+   "title": "قصص الأنبياء والصحابة"
+  },
+  {
+   "key": "tarikh",
+   "title": "التاريخ الإسلامي"
+  },
+  {
+   "key": "tarajim",
+   "title": "تراجم العلماء والأعلام"
+  },
+  {
+   "key": "adhkar",
+   "title": "الأذكار والأدعية والرقية"
+  },
+  {
+   "key": "akhlaq",
+   "title": "الأخلاق والآداب والتربية"
+  },
+  {
+   "key": "tazkiya",
+   "title": "تزكية النفس والتوبة"
+  },
+  {
+   "key": "raqaiq",
+   "title": "الزهد والرقائق"
+  },
+  {
+   "key": "dawa",
+   "title": "الدعوة والوعظ والخطب"
+  },
+  {
+   "key": "lugha",
+   "title": "اللغة العربية والنحو والبلاغة"
+  },
+  {
+   "key": "general",
+   "title": "الموسوعات والبحوث الإسلامية"
+  }
+ ]
+}

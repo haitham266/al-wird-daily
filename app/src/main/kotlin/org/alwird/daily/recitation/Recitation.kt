@@ -54,6 +54,7 @@ class Recitation(private val app: WirdApp) {
     fun play(surah: Int, from: Int = 1, reciter: Reciter = Reciters.of(app.settings.value.reciter)) {
         // The microphone would hear the reciter and count him.
         if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause()
+        app.speaker.pause()
         if (!app.downloads.available(reciter, surah)) {
             pause()
             error = if (reciter.own) "أضف ملف هذه السورة من هاتفك أولاً." else "هذه السورة غير متوفرة لهذا القارئ. اختر قارئاً آخر."
@@ -74,7 +75,7 @@ class Recitation(private val app: WirdApp) {
             missing || c == null || !c.isConnected -> play(n.surah, n.ayah.coerceAtLeast(1), n.reciter)
             error != null -> { error = null; c.prepare(); c.play() }
             c.playWhenReady -> c.pause()
-            else -> { if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause(); c.play() }
+            else -> { if (app.session.session.value?.mic == Mic.LISTENING) app.session.pause(); app.speaker.pause(); c.play() }
         }
     }
 

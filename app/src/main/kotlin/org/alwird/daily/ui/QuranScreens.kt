@@ -39,9 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import org.alwird.daily.data.Ayah
-import org.alwird.daily.data.Bookmark
 import org.alwird.daily.data.Content
 import org.alwird.daily.data.SearchHit
 import org.alwird.daily.recitation.Reciters
@@ -75,6 +73,7 @@ fun QuranScreen(go: (String) -> Unit) {
             NavRow(Ico.Book, "متابعة القراءة", "سورة ${surahs[set.readSurah - 1].name}، الآية ${set.readAyah}".local()) { go("surah/${set.readSurah}/${set.readAyah}") }
         }
         item { NavRow(Ico.Sound, "التلاوة الصوتية", "القارئ: ${Reciters.of(set.reciter).name}") { go("recitation/${set.readSurah.coerceAtLeast(1)}") } }
+        item { NavRow(Ico.List, "التفاسير", "المس أي آية لقراءة تفسيرها") { go("tafsirs") } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("السور", "الأجزاء", "العلامات").forEachIndexed { i, t -> FilterChip(tab == i, { tab = i }, { Text(t) }) } } }
         when (tab) {
             0 -> items(surahs, key = { it.number }) { s ->
@@ -95,7 +94,7 @@ fun QuranScreen(go: (String) -> Unit) {
                 }
             }
             else -> {
-                if (marks.isEmpty()) item { Empty(Ico.Bookmark, "المس أي آية أثناء القراءة لتضع عليها علامة.") }
+                if (marks.isEmpty()) item { Empty(Ico.Bookmark, "المس أي آية أثناء القراءة لتفتح تفسيرها وتضع عليها علامة.") }
                 items(marks, key = { "m${it.surah}:${it.ayah}" }) { m -> NavRow(Ico.BookmarkOn, "سورة ${surahs[m.surah - 1].name}", "الآية ${m.ayah}".local()) { go("surah/${m.surah}/${m.ayah}") } }
             }
         }
@@ -108,9 +107,8 @@ fun QuranScreen(go: (String) -> Unit) {
 }
 
 @Composable
-fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) {
+fun SurahScreen(number: Int, ayah: Int, tafsir: String, go: (String) -> Unit, back: () -> Unit) {
     val app = LocalContext.current.wird
-    val context = LocalContext.current
     val set = LocalSettings.current
     val surah = app.content.surahs[number - 1]
     val list by produceState(emptyList<Ayah>(), number) { value = app.content.surah(number) }
@@ -125,7 +123,8 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
         val a = playing?.ayah ?: 0
         if (a > 0 && !state.isScrollInProgress && state.layoutInfo.visibleItemsInfo.none { it.index == a && it.offset >= 0 && it.offset + it.size <= state.layoutInfo.viewportEndOffset }) state.animateScrollToItem(a)
     }
-    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    // Touching an ayah opens its tafsir, with everything else one can do with the ayah.
+    var chosen by rememberSaveable { mutableIntStateOf(if (tafsir.isNotEmpty()) ayah else 0) }
     LaunchedEffect(Unit) {
         snapshotFlow { state.firstVisibleItemIndex }.collectLatest { i -> delay(600); app.edit { it.copy(readSurah = number, readAyah = i.coerceIn(1, surah.ayahs)) } }
     }
@@ -144,20 +143,10 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
         items(list, key = { it.number }) { a ->
             val marked = marks.any { it.surah == number && it.ayah == a.number }
             Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(if (playing?.ayah == a.number) MaterialTheme.colorScheme.primaryContainer else if (chosen == a.number) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.background)
-                .clickable(onClickLabel = "خيارات الآية") { chosen = if (chosen == a.number) 0 else a.number }.padding(horizontal = 8.dp, vertical = 2.dp)) {
+                .clickable(onClickLabel = "تفسير الآية") { chosen = a.number }.padding(horizontal = 8.dp, vertical = 2.dp)) {
                 // U+06DD draws the ornate end-of-ayah sign around the number in the Quran font.
                 Text("${Content.displayText(a)} \u06DD${digits(a.number, set.copy(arabicDigits = true))}", Modifier.fillMaxWidth(), style = quranStyle(set.quranFont), color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Justify)
-                if (marked || chosen == a.number) Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ app.scope.launch { Bookmark(number, a.number, System.currentTimeMillis()).let { if (marked) app.dao.delete(it) else app.dao.save(it) } } }) {
-                        Icon(if (marked) Ico.BookmarkOn else Ico.Bookmark, if (marked) "إزالة العلامة" else "وضع علامة", tint = MaterialTheme.colorScheme.tertiary)
-                    }
-                    if (chosen == a.number) {
-                        if (Reciters.of(set.reciter).byAyah) IconButton({ app.recitation.play(number, a.number) }) { Icon(Ico.Play, "استماع من هذه الآية") }
-                        val quote = "﴿${Content.displayText(a)}﴾ [${surah.name}: ${a.number}]"
-                        IconButton({ copyText(context, quote) }) { Icon(Ico.Copy, "نسخ الآية") }
-                        IconButton({ shareText(context, quote) }) { Icon(Ico.Share, "مشاركة الآية") }
-                    }
-                }
+                if (marked) Icon(Ico.BookmarkOn, "عليها علامة", Modifier.padding(4.dp).size(20.dp), tint = MaterialTheme.colorScheme.tertiary)
             }
         }
         item(key = "nav") {
@@ -167,4 +156,5 @@ fun SurahScreen(number: Int, ayah: Int, go: (String) -> Unit, back: () -> Unit) 
             }
         }
     }
+    if (chosen > 0) TafsirSheet(number, chosen, tafsir, go) { chosen = 0 }
 }

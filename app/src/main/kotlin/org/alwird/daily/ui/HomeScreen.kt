@@ -90,6 +90,7 @@ fun HomeScreen(go: (String) -> Unit) {
                 when (card) {
                     HomeCard.PRAYER -> PrayerCard(today, now, zone) { go("prayer") }
                     HomeCard.WIRD -> WirdCard(today, go)
+                    HomeCard.LIBRARY -> LibraryCard(today, go)
                     HomeCard.RESUME -> ResumeCard(go)
                     HomeCard.SHORTCUTS -> Shortcuts(go)
                     HomeCard.QURAN -> QuranCard(go)

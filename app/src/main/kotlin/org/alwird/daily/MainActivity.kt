@@ -61,7 +61,19 @@ import androidx.navigation.navArgument
 import org.alwird.daily.data.ThemeMode
 import org.alwird.daily.ui.AdhkarScreen
 import org.alwird.daily.ui.AlertsScreen
+import org.alwird.daily.ui.BookScreen
+import org.alwird.daily.ui.BooksScreen
 import org.alwird.daily.ui.CardsScreen
+import org.alwird.daily.ui.FindScreen
+import org.alwird.daily.ui.LibraryScreen
+import org.alwird.daily.ui.PdfScreen
+import org.alwird.daily.ui.ReaderScreen
+import org.alwird.daily.ui.ReadingStatsScreen
+import org.alwird.daily.ui.SpeechBar
+import org.alwird.daily.ui.SpeechScreen
+import org.alwird.daily.ui.StorageScreen
+import org.alwird.daily.ui.TafsirFavoritesScreen
+import org.alwird.daily.ui.TafsirsScreen
 import org.alwird.daily.ui.CounterScreen
 import org.alwird.daily.ui.DhikrEditScreen
 import org.alwird.daily.ui.DisplayScreen
@@ -106,6 +118,12 @@ class MainActivity : ComponentActivity() {
     companion object { const val OPEN = "open" }
 }
 
+private const val SURAH = "surah/{n}/{a}?t={t}"
+
+/** What is being heard: the Quran, or a book. */
+@Composable
+private fun Bars(go: (String) -> Unit) { SpeechBar(go); MiniPlayer(go) }
+
 private class Tab(val route: String, val title: String, val icon: ImageVector)
 
 private val tabs = listOf(
@@ -118,7 +136,7 @@ fun App(target: String?, opened: () -> Unit) {
     val nav = rememberNavController()
     LaunchedEffect(target) { if (target != null) { nav.navigate(target) { launchSingleTop = true }; opened() } }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
-    val full = route == "counter"
+    val full = route == "counter" || route?.startsWith("read/") == true || route?.startsWith("pdf/") == true
     // The home header is dark green in both themes, so its status bar icons are always light.
     val activity = LocalActivity.current
     val lightPage = MaterialTheme.colorScheme.background.luminance() > .5f
@@ -129,17 +147,17 @@ fun App(target: String?, opened: () -> Unit) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true
     }
     val current = when (route) {
-        "surah/{n}/{a}", "recitation/{n}" -> "quran"; "group/{key}" -> "adhkar"; "dhikr/{id}", "wird/{id}" -> "tasbih"
-        "home", "quran", "tasbih", "adhkar", "more" -> route; "cards" -> "home"; else -> "more"
+        SURAH, "recitation/{n}", "tafsirs", "tafsir-favorites" -> "quran"; "group/{key}" -> "adhkar"; "dhikr/{id}", "wird/{id}" -> "tasbih"
+        "home", "quran", "tasbih", "adhkar", "more" -> route; "cards", "library", "books/{key}", "book/{id}", "find", "storage", "reading-stats" -> "home"; else -> "more"
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (maxWidth >= 840.dp) Row {
             if (!full) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 for (t in tabs) NavigationRailItem(current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { TabLabel(t.title) })
             }
-            Column(Modifier.weight(1f)) { Box(Modifier.weight(1f)) { Screens(nav) }; if (!full) MiniPlayer { nav.navigate(it) { launchSingleTop = true } } }
+            Column(Modifier.weight(1f)) { Box(Modifier.weight(1f)) { Screens(nav) }; if (!full) Bars { nav.navigate(it) { launchSingleTop = true } } }
         } else Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0), bottomBar = {
-            if (!full) Column { MiniPlayer { nav.navigate(it) { launchSingleTop = true } }
+            if (!full) Column { Bars { nav.navigate(it) { launchSingleTop = true } }
               NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 for (t in tabs) NavigationBarItem(
                     current == t.route, { open(t.route) }, { TabIcon(t, current == t.route) }, label = { TabLabel(t.title) },
@@ -179,7 +197,7 @@ private fun Screens(nav: NavHostController) {
     ) {
         composable("home") { HomeScreen(go) }
         composable("quran") { QuranScreen(go) }
-        composable("surah/{n}/{a}", listOf(navArgument("n") { type = NavType.IntType }, navArgument("a") { type = NavType.IntType })) { SurahScreen(it.arguments!!.getInt("n"), it.arguments!!.getInt("a"), go, back) }
+        composable(SURAH, listOf(navArgument("n") { type = NavType.IntType }, navArgument("a") { type = NavType.IntType }, navArgument("t") { defaultValue = "" })) { SurahScreen(it.arguments!!.getInt("n"), it.arguments!!.getInt("a"), it.arguments!!.getString("t").orEmpty(), go, back) }
         composable("recitation/{n}", listOf(navArgument("n") { type = NavType.IntType })) { RecitationScreen(it.arguments!!.getInt("n"), back) }
         composable("tasbih") { TasbihScreen(go) }
         composable("counter") { CounterScreen(back) }
@@ -195,6 +213,17 @@ private fun Screens(nav: NavHostController) {
         composable("prayer") { PrayerScreen(back) }
         composable("display") { DisplayScreen(back) }
         composable("cards") { CardsScreen(back) }
+        composable("library") { LibraryScreen(go, back) }
+        composable("books/{key}") { BooksScreen(it.arguments!!.getString("key")!!, go, back) }
+        composable("book/{id}") { BookScreen(it.arguments!!.getString("id")!!, go, back) }
+        composable("find") { FindScreen(go, back) }
+        composable("storage") { StorageScreen(go, back) }
+        composable("reading-stats") { ReadingStatsScreen(back) }
+        composable("read/{id}/{at}?q={q}", listOf(navArgument("at") { type = NavType.IntType }, navArgument("q") { defaultValue = "" })) { ReaderScreen(it.arguments!!.getString("id")!!, it.arguments!!.getInt("at"), it.arguments!!.getString("q").orEmpty(), go, back) }
+        composable("pdf/{id}") { PdfScreen(it.arguments!!.getString("id")!!, go, back) }
+        composable("tafsirs") { TafsirsScreen(back) }
+        composable("tafsir-favorites") { TafsirFavoritesScreen(go, back) }
+        composable("speech") { SpeechScreen(back) }
         composable("sources") { SourcesScreen(back) }
     }
 }
