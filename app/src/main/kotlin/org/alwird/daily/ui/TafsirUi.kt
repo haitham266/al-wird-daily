@@ -146,7 +146,7 @@ fun TafsirSheet(openedSurah: Int, openedAyah: Int, openedTafsir: String, go: (St
                         val marked = marks.any { it.surah == surah && it.ayah == ayah }
                         val quote = "﴿$text﴾ [${info.name}: $ayah]"
                         Row {
-                            if (Reciters.of(set.reciter).byAyah) IconButton({ app.recitation.play(surah, ayah) }) { Icon(Ico.Play, "استماع من هذه الآية", tint = MaterialTheme.colorScheme.primary) }
+                            if (Reciters.of(set.reciter).follows) IconButton({ app.recitation.play(surah, ayah) }) { Icon(Ico.Play, "استماع من هذه الآية", tint = MaterialTheme.colorScheme.primary) }
                             IconButton({ app.scope.launch { Bookmark(surah, ayah, System.currentTimeMillis()).let { if (marked) app.dao.delete(it) else app.dao.save(it) } } }) { Icon(if (marked) Ico.BookmarkOn else Ico.Bookmark, if (marked) "إزالة العلامة" else "وضع علامة", tint = MaterialTheme.colorScheme.tertiary) }
                             IconButton({ copyText(context, quote) }) { Icon(Ico.Copy, "نسخ الآية") }
                             IconButton({ shareText(context, quote) }) { Icon(Ico.Share, "مشاركة الآية") }

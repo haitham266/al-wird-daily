@@ -4,4 +4,5 @@
     <exclude domain="file" path="library/books" />
     <exclude domain="file" path="tafsir" />
     <exclude domain="file" path="recitation" />
+    <exclude domain="file" path="timings" />
 </full-backup-content>

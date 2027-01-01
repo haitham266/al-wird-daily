@@ -15,12 +15,16 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.alwird.daily.MainActivity
 import org.alwird.daily.wird
 
 /** Plays the Quran with the screen off, with the system's own media notification and headset buttons. */
 class RecitationService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var repeater: Job? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
@@ -37,6 +41,22 @@ class RecitationService : MediaSessionService() {
                 player.prepare(); player.play()
             }
         })
+        // Repeats an ayah inside the recording of a whole surah by going back to its start.
+        repeater = wird.scope.launch {
+            var track = ""; var ayah = 0; var done = 0
+            while (true) {
+                delay(80)
+                if (!player.isPlaying) continue
+                val t = player.currentMediaItem?.mediaId?.let(Track::parse) ?: continue
+                val times = wird.settings.value.ayahRepeat
+                if (!t.reciter.timed || t.ayah > 0 || times <= 1) { ayah = 0; continue }
+                val timing = wird.timings.load(t.reciter, t.surah) ?: run { delay(5000); null } ?: continue
+                val at = player.currentPosition; val now = timing.at(at)
+                val ended = ayah > 0 && t.id == track && ((now == ayah + 1 && at - timing.start(now) < 1000) || (now == ayah && ayah == timing.ayahs && at >= timing.end - 120))
+                if (ended && done < times - 1) { done++; player.seekTo(timing.start(ayah).toLong()) }
+                else if (now != ayah || t.id != track) { ayah = now; done = 0; track = t.id }
+            }
+        }
         val open = PendingIntent.getActivity(this, 20, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: List<MediaItem>): ListenableFuture<List<MediaItem>> =
@@ -58,5 +78,5 @@ class RecitationService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) { if (session?.player?.playWhenReady != true) stopSelf() }
 
-    override fun onDestroy() { session?.run { player.release(); release() }; session = null; super.onDestroy() }
+    override fun onDestroy() { repeater?.cancel(); session?.run { player.release(); release() }; session = null; super.onDestroy() }
 }

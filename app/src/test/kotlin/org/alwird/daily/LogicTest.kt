@@ -77,5 +77,11 @@ class LogicTest {
         assertEquals(q[1], Track.parse(q[1].id))
     }
 
+    @Test fun placeInTheRecordingTellsTheAyah() {
+        val (surah, t) = org.alwird.daily.recitation.Timing.parse("112|19879|5220,7720,10080,12860")
+        assertEquals(112, surah); assertEquals(listOf(0, 1, 1, 2, 4, 4), listOf(0L, 5220L, 7719L, 7720L, 12860L, 99999L).map(t::at))
+        assertEquals(7720, t.end(1)); assertEquals(19879, t.end(4)); assertEquals(10080, t.start(3))
+    }
+
     @Test fun thirtyJuz() = assertEquals(30, Content.juz.size)
 }

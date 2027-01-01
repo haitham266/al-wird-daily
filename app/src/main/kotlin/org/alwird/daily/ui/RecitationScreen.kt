@@ -116,13 +116,13 @@ fun RecitationScreen(opened: Int, back: () -> Unit) {
                     app.edit { it.copy(reciter = r.id) }
                     app.recitation.now.value?.takeIf { it.playing }?.let { app.recitation.play(it.surah, it.ayah.coerceAtLeast(1), r) }
                 }
-                val notes = listOfNotNull(r.note, if (r.byAyah || r.own) null else "سور كاملة بلا تظليل")
+                val notes = listOfNotNull(r.note, if (r.follows || r.own) null else "سور كاملة بلا تظليل")
                 if (notes.isNotEmpty()) Muted(notes.joinToString("، ").local(), Modifier.padding(start = 42.dp, bottom = 4.dp))
             }
         } }
         item { Panel {
             Text("تكرار كل آية", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (n in listOf(1, 2, 3, 5, 10)) FilterChip(set.ayahRepeat == n, { app.edit { it.copy(ayahRepeat = n) } }, { Text((if (n == 1) "بلا تكرار" else "$n").local()) }, enabled = reciter.byAyah) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (n in listOf(1, 2, 3, 5, 10)) FilterChip(set.ayahRepeat == n, { app.edit { it.copy(ayahRepeat = n) } }, { Text((if (n == 1) "بلا تكرار" else "$n").local()) }, enabled = reciter.follows) }
             Muted("يسري التغيير عند التشغيل التالي.")
             SwitchRow("متابعة السورة التالية", set.nextSurah) { v -> app.edit { it.copy(nextSurah = v) } }
         } }

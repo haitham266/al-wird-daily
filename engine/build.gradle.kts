@@ -13,6 +13,7 @@ dependencies {
 }
 
 tasks.test {
+    maxHeapSize = "8g"
     // Set by CI after scripts/fetch-model.sh and tools/voice-eval/make_eval.py.
     systemProperty("asr.dir", rootProject.file("app/src/main/assets/asr").path)
     systemProperty("eval.dir", rootProject.file("eval-data").path)

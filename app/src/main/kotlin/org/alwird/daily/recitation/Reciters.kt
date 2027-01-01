@@ -11,7 +11,12 @@ data class Reciter(
     val note: String? = null,
     /** The surahs that exist, or null for all of them. */
     val surahs: Set<Int>? = null,
+    /** For whole surahs: where the start of each ayah is known from. Null = not known. */
+    val timings: String? = null,
 ) {
+    val timed get() = timings != null
+    /** The mushaf can follow this reciter, and one can start from any ayah and repeat it. */
+    val follows get() = byAyah || timed
     val own get() = base.isEmpty()
     fun path(surah: Int, ayah: Int): String = "%03d".format(java.util.Locale.ROOT, surah) + (if (byAyah) "%03d".format(java.util.Locale.ROOT, ayah) else "") + ".mp3"
 }
@@ -33,6 +38,9 @@ data class Track(val reciter: Reciter, val surah: Int, val ayah: Int) {
 }
 
 object Reciters {
+    const val BUNDLED = "bundled"
+    private const val CDN = "https://cdn.mp3quran.net/audio/"
+    private const val QUA = "https://github.com/QUD-Technologies/quranic-universal-audio/releases/download/v5.2.0/"
     private const val AYAH = "https://everyayah.com/data/"
     val all = listOf(
         Reciter("husary", "محمود خليل الحصري", AYAH + "Husary_64kbps/", true),
@@ -44,9 +52,9 @@ object Reciters {
         Reciter("budair", "صلاح البدير", AYAH + "Salah_Al_Budair_128kbps/", true),
         Reciter("bukhatir", "صلاح بو خاطر", AYAH + "Salaah_AbdulRahman_Bukhatir_128kbps/", true),
         Reciter("abbad", "فارس عباد", AYAH + "Fares_Abbad_64kbps/", true, "المصحف المرتل"),
-        Reciter("yamani", "وديع اليمني", "https://server6.mp3quran.net/wdee3/", false, "المصحف المرتل"),
-        Reciter("dukhain", "هيثم الدخين", "https://server16.mp3quran.net/h_dukhain/Rewayat-Hafs-A-n-Assem/", false),
-        Reciter("lahoni", "مصطفى اللاهوني", "https://server6.mp3quran.net/lahoni/", false),
+        Reciter("yamani", "وديع اليمني", CDN + "wadee-yamani/r1/", false, "المصحف المرتل", timings = BUNDLED),
+        Reciter("dukhain", "هيثم الدخين", CDN + "haitham-dukhain/r1/", false, timings = QUA + "haitham_al_dukhain_mp3quran.zip#9e99a8fb6f7c72e50c79803db9d4cf3a455e0bb74cb969343b441e20017e31c7"),
+        Reciter("lahoni", "مصطفى اللاهوني", CDN + "mustafa-lahouni/r1/", false, timings = BUNDLED),
         Reciter("shukri", "عبد العزيز شوكري", "https://media.way2quran.com/abdulaziz-shukri/warsh-an-nafi/", false, "برواية ورش، 75 سورة: الفاتحة ومن فصلت إلى الناس", (41..114).toSet() + 1),
         Reciter("suhaim", "عبد العزيز سحيم", "https://cdn.mp3quran.net/download/audio/abdelaziz-sheim/r1/", false, "برواية ورش، 16 سورة", setOf(1, 18, 19, 31, 49, 50, 51, 55, 56, 66, 67, 72, 75, 87, 89, 112)),
         Reciter("abbad_sanaani", "فارس عباد (المقام الصنعاني)", "", false, "من ملفات تضيفها من هاتفك"),

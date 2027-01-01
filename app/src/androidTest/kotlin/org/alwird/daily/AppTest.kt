@@ -179,7 +179,7 @@ class AppTest {
         for (r in org.alwird.daily.recitation.Reciters.all.filter { !it.own }) {
             rule.runOnUiThread { app.recitation.play(1, 1, r) }
             try {
-                rule.waitUntil(40000) { app.recitation.now.value?.let { it.playing && !it.loading && (it.ayah >= 2 || !it.reciter.byAyah) } == true }
+                rule.waitUntil(40000) { app.recitation.now.value?.let { it.playing && !it.loading && (it.ayah >= 2 || !it.reciter.follows) } == true }
                 Thread.sleep(1500)
                 if (app.recitation.now.value?.error != null) failed += r.id
             } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { failed += "${r.id}: ${app.recitation.now.value}" }
@@ -190,6 +190,31 @@ class AppTest {
         rule.waitUntil(5000) { app.recitation.now.value?.playing == false }
         rule.runOnUiThread { app.recitation.stop() }
         assertTrue(failed.toString(), failed.isEmpty())
+    }
+
+    /** Recordings of whole surahs: the mushaf follows, an ayah can be the start, and it can be repeated. */
+    @Test fun m_mushafFollowsWholeSurahReciters() {
+        for (id in listOf("dukhain", "yamani", "lahoni")) {
+            val r = org.alwird.daily.recitation.Reciters.of(id)
+            val t = runBlocking { app.timings.load(r, 3) }!!
+            for (s in app.content.surahs) assertEquals("$id ${s.number}", s.ayahs, app.timings.peek(r, s.number)!!.ayahs)
+            rule.runOnUiThread { rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(MainActivity.OPEN, "surah/3/1").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+            rule.runOnUiThread { app.recitation.play(3, 20, r) }
+            rule.waitUntil(60000) { app.recitation.now.value?.let { it.playing && !it.loading && it.ayah == 20 } == true }
+            wait("٢٠"); shot("20-follow-$id")
+            rule.runOnUiThread { app.recitation.step(1) }
+            rule.waitUntil(20000) { app.recitation.now.value?.let { !it.loading && it.ayah == 21 } == true }
+            println("FOLLOW $id ayah 20 at ${t.start(20)} ${app.recitation.now.value}")
+        }
+        runBlocking { app.store.update { it.copy(ayahRepeat = 2) } }
+        rule.waitUntil(5000) { app.settings.value.ayahRepeat == 2 }
+        rule.runOnUiThread { app.recitation.play(112, 1, org.alwird.daily.recitation.Reciters.of("lahoni")) }
+        val started = System.currentTimeMillis()
+        rule.waitUntil(60000) { app.recitation.now.value?.let { it.surah == 112 && it.ayah == 2 } == true }
+        println("FOLLOW repeat reached ayah 2 after ${System.currentTimeMillis() - started} ms of ${app.timings.peek(org.alwird.daily.recitation.Reciters.of("lahoni"), 112)!!.start(2)}")
+        assertTrue(System.currentTimeMillis() - started > app.timings.peek(org.alwird.daily.recitation.Reciters.of("lahoni"), 112)!!.start(2) + 1500)
+        rule.runOnUiThread { app.recitation.stop() }
+        runBlocking { app.store.update { it.copy(ayahRepeat = 1) } }
     }
 
     @Test fun l_missingSurahIsExplainedAndOwnFilesPlay() {

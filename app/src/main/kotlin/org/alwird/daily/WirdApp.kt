@@ -20,6 +20,7 @@ import org.alwird.daily.data.Settings
 import org.alwird.daily.data.SettingsStore
 import org.alwird.daily.data.WirdDb
 import org.alwird.daily.library.Shelf
+import org.alwird.daily.recitation.Timings
 import org.alwird.daily.library.Tafsir
 import org.alwird.daily.speech.Speaker
 
@@ -34,6 +35,7 @@ class WirdApp : Application() {
     val model by lazy { SpeechModel(this) }
     val recitation by lazy { Recitation(this) }
     val downloads by lazy { Downloads(this) }
+    val timings by lazy { Timings(this) }
     val shelf by lazy { Shelf(this) }
     val tafsir by lazy { Tafsir(this) }
     val speaker by lazy { Speaker(this) }
