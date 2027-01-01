@@ -69,7 +69,7 @@ fun SpeechBar(go: (String) -> Unit) {
         Row(Modifier.fillMaxWidth().clickable { if (n.fix) openSpeechSettings(context) else go(n.route) }.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(n.title.local(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(n.error ?: n.subtitle, style = MaterialTheme.typography.bodySmall, maxLines = if (n.error != null) 4 else 1, overflow = TextOverflow.Ellipsis, color = if (n.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(n.error ?: n.subtitle, style = MaterialTheme.typography.bodySmall, maxLines = if (n.error != null) 8 else 1, overflow = TextOverflow.Ellipsis, color = if (n.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onTertiaryContainer)
             }
             IconButton({ app.speaker.step(-1) }) { Icon(Ico.Previous, "الفقرة السابقة") }
             if (n.loading) CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
