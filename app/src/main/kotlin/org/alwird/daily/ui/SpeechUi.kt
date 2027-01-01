@@ -137,7 +137,7 @@ fun SpeechScreen(back: () -> Unit) {
     val engines by app.speaker.engines.collectAsState()
     val now by app.speaker.now.collectAsState()
     LaunchedEffect(set.speechEngine) { app.speaker.prepare() }
-    fun hear(change: (Settings) -> Settings) = app.scope.hear(app, change)
+    fun use(change: (Settings) -> Settings) = hear(app, change)
     Page("القراءة الصوتية", back) {
         item { Muted("تقرأ المكتبة بصوت محرك النطق المثبّت في هاتفك، مجاناً وبلا حساب. أما القرآن فلا يُتلى إلا بأصوات القرّاء.") }
         item { Panel {
