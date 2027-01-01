@@ -17,6 +17,7 @@ import android.speech.tts.Voice
 import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,7 +96,8 @@ class Speaker(private val app: WirdApp) {
         tts?.shutdown(); ready = false; engine = wanted; voices.value = null
         var made: TextToSpeech? = null
         val done = TextToSpeech.OnInitListener { status ->
-            app.scope.launch {
+            // With no engine at all the answer comes before the constructor returns, so it is handled a moment later.
+            app.scope.launch(Dispatchers.Main) {
                 if (made !== tts || made == null) return@launch
                 val t = made!!
                 if (status != TextToSpeech.SUCCESS) { fail("لا يوجد محرك نطق يعمل في هذا الهاتف. ثبّت محرك نطق يدعم العربية من إعدادات الهاتف.", true); voices.value = emptyList(); return@launch }

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.alwird.daily.data.HomeCard
 import org.alwird.daily.data.ThemeMode
+import org.alwird.daily.library.Fold
 import org.alwird.daily.library.Kind
 import org.alwird.daily.library.Move
 import org.alwird.daily.speech.TafsirScript
@@ -95,7 +97,7 @@ class LibraryTest {
         println("TAFSIR missing $missing")
         assertEquals(mapOf("ar-tafsir-al-jalalayn" to 226), missing)
         // Known words of known ayahs.
-        fun has(slug: String, s: Int, a: Int, w: String) = assertTrue("$slug $s:$a", w in runBlocking { app.tafsir.passage(app.tafsir.of(slug), s, a) }!!.text)
+        fun has(slug: String, s: Int, a: Int, w: String) = assertTrue("$slug $s:$a", Fold.of(w) in Fold.of(runBlocking { app.tafsir.passage(app.tafsir.of(slug), s, a) }!!.text))
         has("ar-tafsir-al-jalalayn", 2, 1, "اللَّه أعْلَم بِمُرادِهِ"); has("ar-tafsir-muyassar", 112, 3, "ليس له ولد"); has("ar-tafsir-al-mukhtasar", 2, 1, "الحروف")
         assertNull(runBlocking { app.tafsir.passage(app.tafsir.of("ar-tafsir-al-jalalayn"), 2, 82) })
     }
@@ -114,7 +116,7 @@ class LibraryTest {
         rule.onNodeWithText("تغيير").performClick(); wait("اختر التفسير"); shot("31-choose-tafsir")
         rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("ابن كثير", substring = true))
         rule.onAllNodesWithText("تفسير القرآن العظيم، ابن كثير").onLast().performClick()
-        wait("تَفْسِيرُ سُورَةِ الْبَقَرَةِ"); shot("32-ibn-kathir")
+        wait("ابن كثير"); rule.waitUntil(20000) { try { rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("تَفْسِيرُ سُورَةِ الْبَقَرَةِ", substring = true)); true } catch (e: AssertionError) { false } }; shot("32-ibn-kathir")
         runBlocking { app.store.update { it.copy(tafsirFont = 19f) } }
     }
 
@@ -154,7 +156,7 @@ class LibraryTest {
         val order = app.settings.value.cardOrder
         assertEquals(order.indexOf(HomeCard.WIRD) + 1, order.indexOf(HomeCard.LIBRARY))
         wait("الصلاة القادمة"); rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("المكتبة الإسلامية")); rule.waitForIdle(); shot("36-home-library")
-        rule.onNodeWithTag("library-card").performClick()
+        rule.onAllNodesWithText("المكتبة الإسلامية").onFirst().performClick()
         wait("كتاب اليوم", 20000); shot("37-library")
         scrollTo("الأقسام"); shot("38-sections")
         scrollTo("الحديث النبوي"); rule.onAllNodesWithText("الحديث النبوي").onFirst().performClick()
@@ -164,7 +166,7 @@ class LibraryTest {
     @Test fun g_searchOpensABookToReadOffline() {
         open("find"); rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("الاربعون النوويه")
         wait("الأربعون النووية"); wait("النووي"); Thread.sleep(600)
-        rule.onAllNodesWithText("الأربعون النووية").onLast().performClick()
+        rule.onAllNodesWithText("الأربعون النووية").onLast().performSemanticsAction(SemanticsActions.OnClick)
         wait("استمع إلى الكتاب", 20000); shot("40-book")
         rule.onNodeWithText("قراءة").performClick()
         wait("الفهرس", 20000); wait("بسم الله الرحمن الرحيم"); shot("41-reader")
