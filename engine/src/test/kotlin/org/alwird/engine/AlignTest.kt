@@ -48,7 +48,7 @@ class AlignTest {
         return rows
     }
 
-    private class Found(val starts: IntArray, val heard: FloatArray, val end: Int)
+    private class Found(val starts: IntArray, val heard: FloatArray, val end: Int, val score: Float)
 
     private fun align(rows: Array<FloatArray>, alphabet: CharArray, ayahs: List<List<String>>): Found {
         val id = HashMap<Char, Int>(); alphabet.forEachIndexed { i, c -> id[c] = i }
@@ -81,14 +81,23 @@ class AlignTest {
             val x = prev; prev = cur; cur = x
         }
         var s = if (prev[states - 1] >= prev[states - 2]) states - 1 else states - 2
-        check(prev[s] > NO) { "no path" }
+        val score = prev[s]
+        check(score > NO) { "no path" }
         val begin = IntArray(n) { -1 }; val good = BooleanArray(n); var end = -1
         for (f in t - 1 downTo 0) {
             if (s % 2 == 1) { val i = s / 2; begin[i] = f; if (end < 0) end = f; if (rows[f].max() - rows[f][tok[i]] < 2f) good[i] = true }
             s -= back[f][s - lo[f]]
         }
         val last = IntArray(ayahs.size) { a -> (if (a + 1 < ayahs.size) first[a + 1] else n) }
-        return Found(IntArray(ayahs.size) { begin[first[it]] * 40 }, FloatArray(ayahs.size) { a -> (first[a] until last[a]).count { good[it] }.toFloat() / (last[a] - first[a]) }, end * 40)
+        return Found(IntArray(ayahs.size) { begin[first[it]] * 40 }, FloatArray(ayahs.size) { a -> (first[a] until last[a]).count { good[it] }.toFloat() / (last[a] - first[a]) }, end * 40, score)
+    }
+
+    /** Most recordings open with the basmala, some do not: the reading that fits better wins. */
+    private fun best(rows: Array<FloatArray>, alphabet: CharArray, surah: Int): Found {
+        val plain = align(rows, alphabet, ayahs(surah))
+        if (surah == 1 || surah == 9) return plain
+        val with = align(rows, alphabet, listOf(ArabicText.words("بسم الله الرحمن الرحيم")) + ayahs(surah))
+        return if (with.score > plain.score) Found(with.starts.drop(1).toIntArray(), with.heard.drop(1).toFloatArray(), with.end, with.score) else plain
     }
 
     @Test fun align() {
@@ -104,7 +113,7 @@ class AlignTest {
         val errors = HashMap<String, ArrayList<Int>>()
         jobs.map { (who, s, base) -> pool.submit(Callable {
             try {
-                val m = models.get(); val rows = hear(m, "$base${"%03d".format(s)}.mp3"); val r = align(rows, m.alphabet, ayahs(s))
+                val m = models.get(); val rows = hear(m, "$base${"%03d".format(s)}.mp3"); val r = best(rows, m.alphabet, s)
                 val line = StringBuilder("ALIGN $who|$s|${r.end}|${r.starts.joinToString(",")}|${r.heard.joinToString(",") { "%.0f".format(it * 100) }}|${rows.size * 40}")
                 File(assets, "timings/$who.txt").takeIf { it.exists() }?.useLines { l -> l.first { it.startsWith("$s|") } }?.let { known ->
                     val want = known.split('|')[2].split(',').map { it.toInt() }
